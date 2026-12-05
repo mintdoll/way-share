@@ -1,6 +1,7 @@
 import type {
   Coordinates,
   Route,
+  RoutePoint,
   RouteCategory,
   RouteFormat,
   RouteInput,
@@ -18,7 +19,8 @@ export interface RouteDetails {
   author: User;
 }
 
-const API_URL = "http://127.0.0.1:3001";
+const NEST_API_URL = "http://127.0.0.1:3000";
+const JSON_SERVER_URL = "http://127.0.0.1:3001";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -47,6 +49,19 @@ function isCoordinates(value: unknown): value is Coordinates | null {
   );
 }
 
+function isRoutePoint(value: unknown): value is RoutePoint {
+  return (
+    isRecord(value) &&
+    typeof value.address === "string" &&
+    isCoordinates(value.coordinates) &&
+    value.coordinates !== null
+  );
+}
+
+function isRoutePoints(value: unknown): value is RoutePoint[] {
+  return Array.isArray(value) && value.every(isRoutePoint);
+}
+
 function parseRoute(value: unknown): Route {
   if (
     !isRecord(value) ||
@@ -62,7 +77,8 @@ function parseRoute(value: unknown): Route {
     typeof value.isPublic !== "boolean" ||
     typeof value.photoUrl !== "string" ||
     typeof value.publishedAt !== "string" ||
-    !isCoordinates(value.coordinates)
+    !isCoordinates(value.coordinates) ||
+    !isRoutePoints(value.routePoints)
   ) {
     throw new Error("Сервер вернул маршрут в неверном формате.");
   }
@@ -81,6 +97,7 @@ function parseRoute(value: unknown): Route {
     photoUrl: value.photoUrl,
     publishedAt: value.publishedAt,
     coordinates: value.coordinates,
+    routePoints: value.routePoints,
   };
 }
 
@@ -122,8 +139,11 @@ function parseFollow(value: unknown): Follow {
   };
 }
 
-async function getJson(path: string): Promise<unknown> {
-  const response = await fetch(`${API_URL}${path}`);
+async function getJson(
+  baseUrl: string,
+  path: string,
+): Promise<unknown> {
+  const response = await fetch(`${baseUrl}${path}`);
 
   if (!response.ok) {
     throw new Error(`Ошибка API: HTTP ${response.status}`);
@@ -132,8 +152,11 @@ async function getJson(path: string): Promise<unknown> {
   return (await response.json()) as unknown;
 }
 
-async function getCollection(path: string): Promise<unknown[]> {
-  const data = await getJson(path);
+async function getCollection(
+  baseUrl: string,
+  path: string,
+): Promise<unknown[]> {
+  const data = await getJson(baseUrl, path);
 
   if (!Array.isArray(data)) {
     throw new Error(`API вернул не список данных: ${path}`);
@@ -144,11 +167,10 @@ async function getCollection(path: string): Promise<unknown[]> {
 
 export async function fetchFeed(): Promise<FeedData> {
   const [routeData, userData, followData] = await Promise.all([
-    getCollection("/routes"),
-    getCollection("/users"),
-    getCollection("/follows"),
-  ]);
-
+  getCollection(NEST_API_URL, "/routes"),
+  getCollection(NEST_API_URL, "/users"),
+  getCollection(JSON_SERVER_URL, "/follows"),
+]);
   const routes = routeData.map(parseRoute);
   const users = userData.map(parseUser);
   const follows = followData.map(parseFollow);
@@ -164,13 +186,17 @@ export async function fetchFeed(): Promise<FeedData> {
 export async function fetchRouteDetails(
   routeId: number,
 ): Promise<RouteDetails> {
-  const route = parseRoute(await getJson(`/routes/${routeId}`));
-  const author = parseUser(await getJson(`/users/${route.authorId}`));
+ const route = parseRoute(
+  await getJson(NEST_API_URL, `/routes/${routeId}`),
+);
+const author = parseUser(
+  await getJson(NEST_API_URL, `/users/${route.authorId}`),
+);
 
   return { route, author };
 }
 export async function createRoute(input: RouteInput): Promise<Route> { //POST отправляет данные нового маршрута
-  const response = await fetch(`${API_URL}/routes`, {
+  const response = await fetch(`${NEST_API_URL}/routes`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -189,8 +215,8 @@ export async function updateRoute(
   routeId: number,
   input: RouteInput,
 ): Promise<Route> {
-  const response = await fetch(`${API_URL}/routes/${routeId}`, {
-    method: "PUT",
+  const response = await fetch(`${NEST_API_URL}/routes/${routeId}`, {
+    method: "PATCH",
     headers: {
       "Content-Type": "application/json",
     },
@@ -206,7 +232,7 @@ export async function updateRoute(
 }
 
 export async function deleteRoute(routeId: number): Promise<void> {
-  const response = await fetch(`${API_URL}/routes/${routeId}`, {
+  const response = await fetch(`${NEST_API_URL}/routes/${routeId}`, {
     method: "DELETE",
   });
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import {
   CATEGORY_LABELS,
@@ -6,8 +6,10 @@ import {
   type RouteCategory,
   type RouteFormat,
   type RouteInput,
+  type RoutePoint,
 } from "../types/route";
-
+import { searchAddresses } from "../api/yandexMaps";
+import { YandexMapView } from "./YandexMapView";
 
 interface RouteFormProps {
   onSubmit: (input: RouteInput) => Promise<void>;
@@ -89,6 +91,66 @@ export function RouteForm({ onSubmit, initialRoute }: RouteFormProps) {
   const [photoLoading, setPhotoLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [routePoints, setRoutePoints] = useState<RoutePoint[]>(
+  initialRoute?.routePoints ?? [],);
+  const [newPointAddress, setNewPointAddress] = useState("");
+  const [searchingAddresses, setSearchingAddresses] = useState(false);
+  const [addressSuggestions, setAddressSuggestions] = useState<RoutePoint[]>([]);
+  const [selectedAddressPoint, setSelectedAddressPoint] =
+  useState<RoutePoint | null>(null);
+  const [addressSearchError, setAddressSearchError] = useState<string | null>(
+  null,);
+  useEffect(() => {
+  const query = newPointAddress.trim();
+  let active = true;
+
+  setAddressSuggestions([]);
+  setSelectedAddressPoint(null);
+  setAddressSearchError(null);
+
+  if (query.length < 2) {
+    setSearchingAddresses(false);
+    return;
+  }
+
+  const timeoutId = window.setTimeout(() => {
+    setSearchingAddresses(true);
+
+    void searchAddresses(query)
+      .then((points) => {
+        if (!active) {
+          return;
+        }
+
+        setAddressSuggestions(points);
+
+        if (points.length === 0) {
+          setAddressSearchError("Подходящие адреса не найдены.");
+        }
+      })
+      .catch((reason) => {
+        if (!active) {
+          return;
+        }
+
+        setAddressSearchError(
+          reason instanceof Error
+            ? reason.message
+            : "Не удалось выполнить поиск адреса.",
+        );
+      })
+      .finally(() => {
+        if (active) {
+          setSearchingAddresses(false);
+        }
+      });
+  }, 350);
+
+  return () => {
+    active = false;
+    window.clearTimeout(timeoutId);
+  };
+}, [newPointAddress]);
 
   function update<K extends keyof FormValues>(
     field: K,
@@ -96,6 +158,47 @@ export function RouteForm({ onSubmit, initialRoute }: RouteFormProps) {
   ) {
     setValues((current) => ({ ...current, [field]: value }));
   }
+
+  function handleMapPointSelect(point: RoutePoint) {
+  setRoutePoints((current) => [...current, point]);
+  setError(null);
+}
+
+function handleAddSelectedAddress() {
+  if (!selectedAddressPoint) {
+    setError("Сначала выберите адрес из списка.");
+    return;
+  }
+
+  setRoutePoints((current) => [...current, selectedAddressPoint]);
+  setSelectedAddressPoint(null);
+  setNewPointAddress("");
+  setError(null);
+}
+
+function moveRoutePoint(index: number, offset: -1 | 1) {
+  setRoutePoints((current) => {
+    const destination = index + offset;
+
+    if (destination < 0 || destination >= current.length) {
+      return current;
+    }
+
+    const updated = [...current];
+    const [point] = updated.splice(index, 1);
+
+    if (!point) {
+      return current;
+    }
+
+    updated.splice(destination, 0, point);
+    return updated;
+  });
+}
+
+function removeRoutePoint(index: number) {
+  setRoutePoints((current) => current.filter((_, pointIndex) => pointIndex !== index));
+}
 
   async function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -146,6 +249,10 @@ export function RouteForm({ onSubmit, initialRoute }: RouteFormProps) {
         setError("Добавьте фотографию маршрута.");
         return;
     }
+    if (routePoints.length < 2) {
+      setError("Добавьте минимум две точки: начало и конец маршрута.");
+      return;
+    }
 
     setSaving(true);
 
@@ -163,6 +270,7 @@ export function RouteForm({ onSubmit, initialRoute }: RouteFormProps) {
         photoUrl,
         publishedAt: initialRoute?.publishedAt ?? new Date().toISOString(),
         coordinates: initialRoute?.coordinates ?? null,
+        routePoints,
       };
 
       await onSubmit(input);
@@ -194,7 +302,7 @@ export function RouteForm({ onSubmit, initialRoute }: RouteFormProps) {
         </label>
 
         <label>
-          Начальная точка
+          Район или город маршрута
           <input
             type="text"
             value={values.location}
@@ -250,6 +358,136 @@ export function RouteForm({ onSubmit, initialRoute }: RouteFormProps) {
           />
         </label>
       </div>
+
+      <fieldset className="route-points-fieldset">
+  <legend>Точки маршрута</legend>
+
+  <p>
+    Добавляйте точки по адресу или нажимайте на карте. Первая точка будет
+    началом, последняя — концом, а точки между ними — остановками.
+  </p>
+
+  <div className="route-point-search">
+  <input
+    type="search"
+    value={newPointAddress}
+    onChange={(event) => setNewPointAddress(event.currentTarget.value)}
+    placeholder="Например, БГУ, Иркутск"
+    aria-label="Адрес новой точки маршрута"
+  />
+
+  {searchingAddresses && (
+    <p role="status">Ищем подходящие адреса...</p>
+  )}
+
+  {addressSearchError && (
+    <p role="alert">{addressSearchError}</p>
+  )}
+
+  {addressSuggestions.length > 0 && (
+    <div className="address-suggestions" aria-label="Найденные адреса">
+      {addressSuggestions.map((point, index) => {
+        const isSelected =
+          selectedAddressPoint?.coordinates.latitude ===
+            point.coordinates.latitude &&
+          selectedAddressPoint?.coordinates.longitude ===
+            point.coordinates.longitude;
+
+        return (
+          <button
+            className={`address-suggestion${isSelected ? " is-selected" : ""}`}
+            type="button"
+            key={`${point.coordinates.latitude}-${point.coordinates.longitude}-${index}`}
+            aria-pressed={isSelected}
+            onClick={() => setSelectedAddressPoint(point)}
+          >
+            <strong>{point.address}</strong>
+            <small>
+              {point.coordinates.latitude.toFixed(5)},{" "}
+              {point.coordinates.longitude.toFixed(5)}
+            </small>
+          </button>
+        );
+      })}
+    </div>
+  )}
+
+  <button
+    className="secondary-button"
+    type="button"
+    onClick={handleAddSelectedAddress}
+    disabled={!selectedAddressPoint}
+  >
+    Добавить выбранную точку
+  </button>
+</div>
+
+  <p className="muted">
+    Или добавьте точку кликом по карте ниже.
+  </p>
+
+  <div className="route-point-map">
+    <YandexMapView
+    routes={[]}
+    routePoints={routePoints}
+    suggestionPoints={addressSuggestions}
+    onMapPointSelect={handleMapPointSelect}
+   />
+  </div>
+
+  {routePoints.length === 0 ? (
+    <p className="muted">Точки маршрута ещё не добавлены.</p>
+  ) : (
+    <ol className="route-point-list">
+      {routePoints.map((point, index) => (
+        <li key={`${point.coordinates.latitude}-${point.coordinates.longitude}-${index}`}>
+          <div>
+            <strong>
+              {index === 0
+                ? "Начало"
+                : index === routePoints.length - 1
+                  ? "Конец"
+                  : `Остановка ${index}`}
+            </strong>
+            <span>{point.address}</span>
+            <small>
+              {point.coordinates.latitude.toFixed(5)},{" "}
+              {point.coordinates.longitude.toFixed(5)}
+            </small>
+          </div>
+
+          <div className="route-point-actions">
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => moveRoutePoint(index, -1)}
+              disabled={index === 0}
+              aria-label={`Переместить точку ${index + 1} вверх`}
+            >
+              ↑
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => moveRoutePoint(index, 1)}
+              disabled={index === routePoints.length - 1}
+              aria-label={`Переместить точку ${index + 1} вниз`}
+            >
+              ↓
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => removeRoutePoint(index)}
+            >
+              Удалить
+            </button>
+          </div>
+        </li>
+      ))}
+    </ol>
+  )}
+</fieldset>
 
       <fieldset>
         <legend>Для кого этот маршрут?</legend>
@@ -333,7 +571,7 @@ export function RouteForm({ onSubmit, initialRoute }: RouteFormProps) {
         <button
           className="primary-button"
           type="submit"
-          disabled={saving || photoLoading}
+          disabled={saving || photoLoading || searchingAddresses}
         >
           {photoLoading
           ? "Обрабатываем фото..."
