@@ -4,10 +4,12 @@ import { FeedState } from "../components/FeedState";
 import { useRouteDetails } from "../hooks/useRouteDetails";
 import { useState } from "react";
 import { deleteRoute } from "../api/feed";
+import { YandexMapView } from "../components/YandexMapView";
 
 export function RouteDetailsPage() {
   const { routeId } = useParams<{ routeId: string }>();
   const location = useLocation();
+  const fromMap = location.state?.fromMap === true;
   const navigate = useNavigate();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -72,10 +74,60 @@ export function RouteDetailsPage() {
 
   return (
     <section className="route-details-page section">
-      <Link className="back-link" to={profileReturnTo ?? "/"}>
-         {profileReturnTo ? "← Вернуться к профилю" : "← Все маршруты"}
-      </Link>
+      <Link
+  className="back-link"
+  to={
+    fromMap
+      ? "/map"
+      : profileReturnTo ?? "/"
+  }
+>
+  {fromMap
+    ? "← Вернуться к карте"
+    : profileReturnTo
+      ? "← Вернуться к профилю"
+      : "← Все маршруты"}
+</Link>
       <FeedPost route={route} author={author} />
+      {route.routePoints.length > 0 && (
+  <section
+    className="route-details-points"
+    aria-labelledby="route-points-title"
+  >
+    <h2 id="route-points-title">Точки маршрута</h2>
+
+    <ol className="route-point-list">
+      {route.routePoints.map((point, index) => (
+        <li
+          key={`${point.coordinates.latitude}-${point.coordinates.longitude}-${index}`}
+        >
+          <div>
+            <strong>
+              {index === 0
+                ? "Начало"
+                : index === route.routePoints.length - 1
+                  ? "Конец"
+                  : `Остановка ${index}`}
+            </strong>
+            <span>{point.address}</span>
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <div className="route-point-map">
+      <YandexMapView
+        routes={[route]}
+        selectedRouteId={route.id}
+        drawRouteLines={false}
+      />
+    </div>
+
+    <p className="muted">
+      Точки маршрута показаны на карте. Линия пути пока не строится.
+    </p>
+  </section>
+)}
       {route.authorId === 1 && (
         <div className="actions">
             <Link

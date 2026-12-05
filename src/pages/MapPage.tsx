@@ -10,6 +10,7 @@ export function MapPage() {
   const [selectedCategory, setSelectedCategory] = useState<
     "all" | "walk" | "food" | "culture" | "nature"
   >("all");
+  const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null);
 
   if (loading || error) {
     return (
@@ -39,9 +40,13 @@ export function MapPage() {
 
     return matchesCategory && matchesSearch;
   });
-  const routesWithCoordinates = visibleRoutes.filter(
-  (route) => route.coordinates !== null,
-).length;
+
+  const selectedRoute =
+  visibleRoutes.find((route) => route.id === selectedRouteId) ?? null;
+
+  const routesWithPath = visibleRoutes.filter(
+    (route) => route.routePoints.length >= 2,
+  ).length;
 
   return (
     <section className="map-page section">
@@ -56,7 +61,10 @@ export function MapPage() {
               <input
                 type="search"
                 value={searchText}
-                onChange={(event) => setSearchText(event.target.value)}
+                onChange={(event) => {
+                  setSearchText(event.currentTarget.value);
+                  setSelectedRouteId(null);
+                }}
                 placeholder="Название, место или описание"
               />
             </label>
@@ -74,9 +82,12 @@ export function MapPage() {
                     value === "food" ||
                     value === "culture" ||
                     value === "nature"
-                  ) {
+                  )
+
+                  {
                     setSelectedCategory(value);
                   }
+                  setSelectedRouteId(null);
                 }}
               >
                 <option value="all">Все категории</option>
@@ -92,22 +103,46 @@ export function MapPage() {
 
           <div className="route-list">
             {visibleRoutes.length > 0 ? (
-              visibleRoutes.map((route) => (
-                <Link
-                  className="route-card map-route-link"
-                  key={route.id}
-                  to={`/routes/${route.id}`}
-                >
-                  <h3>{route.title}</h3>
-                  <p>{route.location}</p>
-                  <p>Категория: {CATEGORY_LABELS[route.category]}</p>
-                  <p>
-                    {route.coordinates
-                      ? `Координаты: ${route.coordinates.latitude.toFixed(4)}, ${route.coordinates.longitude.toFixed(4)}`
-                      : "Координаты пока не указаны"}
-                  </p>
-                </Link>
-              ))
+              visibleRoutes.map((route) => {
+  const isSelected = selectedRoute?.id === route.id;
+
+  return (
+    <article
+      className={`route-card map-route-select-card${isSelected ? " is-selected" : ""}`}
+      key={route.id}
+    >
+      <button
+        className="map-route-select"
+        type="button"
+        aria-pressed={isSelected}
+        onClick={() => setSelectedRouteId(route.id)}
+      >
+        <h3>{route.title}</h3>
+        <p>{route.location}</p>
+        <p>Категория: {CATEGORY_LABELS[route.category]}</p>
+        <p>
+          {route.routePoints.length >= 2
+            ? `Точек в маршруте: ${route.routePoints.length}`
+            : route.routePoints.length === 1
+              ? "Указана одна точка — нужен пункт назначения"
+              : route.coordinates
+                ? `Координаты: ${route.coordinates.latitude.toFixed(4)}, ${route.coordinates.longitude.toFixed(4)}`
+                : "Точки маршрута пока не заданы"}
+        </p>
+      </button>
+
+      {isSelected && (
+        <Link
+  className="primary-button map-read-more"
+  to={`/routes/${route.id}`}
+  state={{ fromMap: true }}
+>
+  Читать подробнее
+</Link>
+      )}
+    </article>
+  );
+})
             ) : (
               <p>
                 {publicRoutes.length === 0
@@ -119,12 +154,23 @@ export function MapPage() {
         </aside>
 
         <div className="map-panel">
-            <YandexMapView routes={visibleRoutes} />
-            {routesWithCoordinates === 0 && (
-                <p>
-                    У этих маршрутов пока нет координат, поэтому на карте не отображаются метки.
-                    </p>
-            )}
+            <YandexMapView
+            routes={visibleRoutes}
+            selectedRouteId={selectedRoute?.id ?? null}
+            />
+            {selectedRoute ? (
+  selectedRoute.routePoints.length < 2 && (
+    <p role="status">
+      У выбранного маршрута пока нет полной линии: добавьте минимум две точки.
+    </p>
+  )
+) : (
+  routesWithPath === 0 && (
+    <p role="status">
+      Выберите маршрут слева. Для отображения линии ему нужны как минимум две точки.
+    </p>
+  )
+)}
         </div>
       </div>
     </section>

@@ -576,3 +576,138 @@ fieldset input,
   margin-top: 12px;
   color: var(--muted);
 }
+.map-route-select-card {
+  display: grid;
+  gap: 12px;
+}
+
+.map-route-select-card.is-selected {
+  border-color: var(--logo);
+  box-shadow: 0 0 0 2px rgb(75 100 216 / 14%);
+}
+
+.map-route-select {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-route-select:focus-visible {
+  outline: 2px solid var(--logo);
+  outline-offset: 4px;
+}
+
+.map-read-more {
+  width: fit-content;
+  text-decoration: none;
+}
+
+.route-points-fieldset > p {
+  margin-bottom: 12px;
+}
+
+.route-point-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.route-point-search > [role="status"],
+.route-point-search > [role="alert"],
+.address-suggestions,
+.route-point-search > .secondary-button {
+  grid-column: 1 / -1;
+}
+
+.address-suggestions {
+  display: grid;
+  gap: 8px;
+}
+
+.address-suggestion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.address-suggestion:hover,
+.address-suggestion.is-selected {
+  border-color: var(--logo);
+}
+
+.address-suggestion strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.address-suggestion small {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .address-suggestion {
+    grid-template-columns: 1fr;
+  }
+
+  .address-suggestion small {
+    white-space: normal;
+  }
+}
+
+.route-point-map .map-canvas {
+  min-height: 320px;
+}
+
+.route-point-list {
+  display: grid;
+  gap: 12px;
+  padding-left: 24px;
+}
+
+.route-point-list li {
+  padding: 12px;
+  border: 1px solid #e8eaf0;
+  border-radius: 10px;
+}
+
+.route-point-list li > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.route-point-list small {
+  color: var(--muted);
+}
+
+.route-point-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (max-width: 520px) {
+  .route-point-search {
+    grid-template-columns: 1fr;
+  }
+}
+.route-details-points {
+  margin-top: 24px;
+}
