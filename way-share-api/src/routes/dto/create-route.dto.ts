@@ -16,13 +16,22 @@ import {
 } from "class-validator";
 import { CoordinatesDto } from "./coordinates.dto";
 import { CreateRoutePointDto } from "./create-route-point.dto";
+import { ApiPropertyOptional } from "@nestjs/swagger";
+import { IsOptional } from "class-validator";
+
 
 export class CreateRouteDto {
-  @ApiProperty({ example: 1, minimum: 1 })
+    @ApiPropertyOptional({
+    example: 1,
+    minimum: 1,
+    readOnly: true,
+    description: "Определяется сервером из access-токена",
+  })
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  authorId!: number;
+  authorId?: number;
 
   @ApiProperty({ example: "Прогулка по центру" })
   @IsString()

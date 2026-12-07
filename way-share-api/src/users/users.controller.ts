@@ -1,20 +1,16 @@
 import {
-  Body,
   Controller,
   Get,
   Param,
   ParseIntPipe,
-  Post,
 } from "@nestjs/common";
 import {
-  ApiBadRequestResponse,
   ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
   ApiTags,
 } from "@nestjs/swagger";
-import { CreateUserDto } from "./dto/create-user.dto";
 import { UserResponseDto } from "./dto/user-response.dto";
 import type { UserRecord } from "./user.types";
 import { UsersService } from "./users.service";
@@ -30,7 +26,7 @@ export class UsersController {
     type: UserResponseDto,
     isArray: true,
   })
-  findAll(): UserRecord[] {
+  findAll(): Promise<UserRecord[]> {
     return this.usersService.findAll();
   }
 
@@ -41,17 +37,8 @@ export class UsersController {
     type: UserResponseDto,
   })
   @ApiNotFoundResponse({ description: "Пользователь не найден" })
-  findOne(@Param("id", ParseIntPipe) id: number): UserRecord {
+  findOne(@Param("id", ParseIntPipe) id: number): Promise<UserRecord> {
     return this.usersService.findOne(id);
   }
 
-  @Post()
-  @ApiCreatedResponse({
-    description: "Пользователь создан",
-    type: UserResponseDto,
-  })
-  @ApiBadRequestResponse({ description: "Данные не прошли проверку" })
-  create(@Body() dto: CreateUserDto): UserRecord {
-    return this.usersService.create(dto);
-  }
 }

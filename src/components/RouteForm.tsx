@@ -51,7 +51,7 @@ function getInitialValues(route?: Route): FormValues {
     isPublic: route.isPublic,
   };
 }
-const MAX_IMAGE_SIZE = 60 * 1024;
+const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 function readImageAsDataUrl(file: File): Promise<string> {
@@ -215,8 +215,7 @@ function removeRoutePoint(index: number) {
     }
 
     if (file.size > MAX_IMAGE_SIZE) {
-      setError("Для mock API выберите изображение размером не более 60 КБ.");
-      event.currentTarget.value = "";
+      setError("Изображение должно быть размером не более 2 МБ.");
       return;
     }
 
@@ -544,7 +543,7 @@ function removeRoutePoint(index: number) {
           required={!photoUrl}
         />
         <span className="muted">
-          JPG, PNG или WebP, не более 60 КБ для локального mock API.
+          JPG, PNG или WebP, не более 2 МБ.
         </span>
       </label>
 

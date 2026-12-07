@@ -1,53 +1,38 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { CreateUserDto } from "./dto/create-user.dto";
+import { InjectRepository } from "@nestjs/typeorm";
+import { Repository } from "typeorm";
+import { UserEntity } from "./user.entity";
 import type { UserRecord } from "./user.types";
 
 @Injectable()
 export class UsersService {
-  private readonly users: UserRecord[] = [
-    {
-      id: 1,
-      username: "anna",
-      displayName: "Анна Смирнова",
-      bio: "Люблю прогулки, интересные места и новые маршруты.",
-      avatarUrl: "",
-    },
-    {
-      id: 2,
-      username: "maria",
-      displayName: "Мария Иванова",
-      bio: "Ищу красивые места и делюсь маршрутами по городу.",
-      avatarUrl: "",
-    },
-  ];
+  constructor(
+    @InjectRepository(UserEntity)
+    private readonly users: Repository<UserEntity>,
+  ) {}
 
-  findAll(): UserRecord[] {
-    return this.users;
+  async findAll(): Promise<UserRecord[]> {
+    const users = await this.users.find({ order: { id: "ASC" } });
+    return users.map((user) => this.toRecord(user));
   }
 
-  findOne(id: number): UserRecord {
-    const user = this.users.find((item) => item.id === id);
+  async findOne(id: number): Promise<UserRecord> {
+    const user = await this.users.findOneBy({ id });
 
     if (!user) {
       throw new NotFoundException(`Пользователь с id=${id} не найден.`);
     }
 
-    return user;
+    return this.toRecord(user);
   }
 
-  create(dto: CreateUserDto): UserRecord {
-    const nextId =
-      this.users.reduce(
-        (maximumId, user) => Math.max(maximumId, user.id),
-        0,
-      ) + 1;
-
-    const user: UserRecord = {
-      id: nextId,
-      ...dto,
+  private toRecord(user: UserEntity): UserRecord {
+    return {
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      bio: user.bio,
+      avatarUrl: user.avatarUrl,
     };
-
-    this.users.push(user);
-    return user;
   }
 }
