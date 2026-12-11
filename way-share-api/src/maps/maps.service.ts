@@ -15,6 +15,7 @@ export interface RoutePointResult {
 
 interface GeosuggestResponse {
   results?: Array<{
+    uri?: string;
     title?: { text?: string };
     subtitle?: { text?: string };
     address?: { formatted_address?: string };
@@ -53,6 +54,7 @@ export class MapsService {
     suggestUrl.searchParams.set("lang", "ru_RU");
     suggestUrl.searchParams.set("results", "5");
     suggestUrl.searchParams.set("print_address", "1");
+    suggestUrl.searchParams.set("attrs", "uri");
 
     const suggestData = await this.fetchYandex<GeosuggestResponse>(
       suggestUrl,
@@ -65,23 +67,32 @@ export class MapsService {
       );
     }
 
-    const addresses = suggestData.results
+    const suggestions = suggestData.results
       .map((item) => {
         const fullAddress = item.address?.formatted_address?.trim();
 
         if (fullAddress) {
-          return fullAddress;
+          return { address: fullAddress, uri: item.uri };
         }
 
-        return [item.title?.text, item.subtitle?.text]
+        const address = [item.title?.text, item.subtitle?.text]
           .filter((part): part is string => Boolean(part?.trim()))
           .join(", ");
+
+        return address ? { address, uri: item.uri } : null;
       })
-      .filter((address) => address.length > 0);
+      .filter(
+        (suggestion): suggestion is { address: string; uri: string | undefined } =>
+          suggestion !== null,
+      );
 
     const points = await Promise.all(
-      addresses.map(async (address): Promise<RoutePointResult | null> => {
-        const coordinates = await this.geocodeAddress(address, geocoderKey);
+      suggestions.map(async ({ address, uri }): Promise<RoutePointResult | null> => {
+        const coordinates = await this.geocodeAddress(
+          address,
+          geocoderKey,
+          uri,
+        );
 
         return coordinates ? { address, coordinates } : null;
       }),
@@ -95,10 +106,11 @@ export class MapsService {
   private async geocodeAddress(
     address: string,
     apiKey: string,
+    uri?: string,
   ): Promise<RoutePointResult["coordinates"] | null> {
-    const url = new URL("https://geocode-maps.yandex.ru/1.x/");
+    const url = new URL("https://geocode-maps.yandex.ru/v1/");
     url.searchParams.set("apikey", apiKey);
-    url.searchParams.set("geocode", address);
+    url.searchParams.set(uri ? "uri" : "geocode", uri ?? address);
     url.searchParams.set("format", "json");
     url.searchParams.set("results", "1");
     url.searchParams.set("lang", "ru_RU");

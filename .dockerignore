@@ -1,0 +1,12 @@
+.git
+node_modules
+way-share-api
+dist
+.vite
+.env
+.env.*
+.env.local
+backups
+certs
+db.json
+*.log

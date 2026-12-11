@@ -132,6 +132,23 @@ export async function searchAddresses(
   );
 
   if (!response.ok) {
+    if (response.status === 500) {
+      const body: unknown = await response.clone().json().catch(() => null);
+      const message =
+        typeof body === "object" && body !== null && "message" in body
+          ? body.message
+          : null;
+
+      if (
+        typeof message === "string" &&
+        /не настроены ключи геосаджеста и геокодера/i.test(message)
+      ) {
+        throw new Error(
+          "Точный поиск адресов не настроен. Добавьте ключи YANDEX_GEOSUGGEST_API_KEY и YANDEX_GEOCODER_API_KEY в корневой .env.",
+        );
+      }
+    }
+
     throw new Error(
       await getApiErrorMessage(
         response,

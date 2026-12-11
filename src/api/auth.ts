@@ -1,6 +1,8 @@
 import { getApiErrorMessage } from "./errors";
 
-export const API_URL = `http://${window.location.hostname}:3000`;
+export const API_URL = import.meta.env.DEV
+  ? `http://${window.location.hostname}:3000`
+  : "/api";
 const CSRF_STORAGE_KEY = "wayshare.csrfToken";
 const USER_ID_STORAGE_KEY = "wayshare.userId";
 const USER_ROLE_STORAGE_KEY = "wayshare.userRole";
@@ -35,6 +37,18 @@ let refreshInProgress: Promise<AuthSession | null> | null = null;
 function getCsrfToken(): string | null {
   if (typeof window === "undefined") {
     return null;
+  }
+
+  const cookieToken = document.cookie
+    .split(";")
+    .map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith("csrf_token="))
+    ?.slice("csrf_token=".length);
+
+  if (cookieToken) {
+    const decodedToken = decodeURIComponent(cookieToken);
+    sessionStorage.setItem(CSRF_STORAGE_KEY, decodedToken);
+    return decodedToken;
   }
 
   return sessionStorage.getItem(CSRF_STORAGE_KEY);
@@ -207,7 +221,11 @@ export async function publicApiFetch(
   init: RequestInit = {},
 ): Promise<Response> {
   if (!accessToken && getCsrfToken()) {
-    await refreshSessionOnce();
+    try {
+      await refreshSessionOnce();
+    } catch {
+      // Public pages should remain available if a saved session cannot refresh.
+    }
   }
 
   const sendRequest = () => {

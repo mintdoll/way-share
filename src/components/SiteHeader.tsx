@@ -77,7 +77,7 @@ export function SiteHeader() {
             </button>
             {logoutError && (
               <span className="logout-error" role="alert">
-                {logoutError}
+                {logoutError} <NavLink to="/login">Войти снова</NavLink>
               </span>
             )}
           </>

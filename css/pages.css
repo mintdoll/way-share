@@ -72,6 +72,41 @@ form label {
   font-weight: 600;
 }
 
+.password-input-wrap {
+  position: relative;
+  display: block;
+}
+
+.password-input-wrap input {
+  padding-right: 48px;
+}
+
+.password-visibility-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 6px;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+}
+
+.password-visibility-toggle:hover {
+  background: #f1f2f5;
+}
+
+.password-visibility-toggle svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
 input,
 select,
 textarea {
@@ -774,6 +809,21 @@ fieldset input,
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+
+.route-social-actions {
+  justify-content: space-between;
+}
+
+.social-primary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+
+.route-save-action {
+  margin-left: auto;
 }
 
 .social-action-bar {
