@@ -33,7 +33,10 @@ export class RegisterDto {
   email!: string;
 
   @IsString()
-  @Matches(/^[a-zA-Z0-9._-]{3,30}$/)
+  @Matches(/^[a-zA-Z0-9._-]{3,30}$/, {
+    message:
+      "Имя пользователя должно содержать от 3 до 30 латинских букв, цифр, точек, дефисов или подчёркиваний.",
+  })
   username!: string;
 
   @IsString()

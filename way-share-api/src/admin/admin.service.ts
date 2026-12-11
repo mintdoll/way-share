@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, IsNull, Repository } from "typeorm";
+import { DataSource, EntityManager, In, IsNull, Repository } from "typeorm";
 import { AuthSessionEntity } from "../auth/auth-session.entity";
 import { RouteCommentEntity } from "../social/route-comment.entity";
 import { RouteEntity } from "../routes/route.entity";
@@ -28,12 +28,19 @@ export interface AdminActionRecord {
   id: number;
   actorId: number;
   actorUsername: string;
+  actorDisplayName: string;
   action: string;
   targetType: string;
   targetId: number;
+  targetLabel: string;
   details: Record<string, unknown>;
   createdAt: string;
 }
+
+export type AdminRouteRecord = RouteRecord & {
+  authorUsername: string;
+  authorDisplayName: string;
+};
 
 @Injectable()
 export class AdminService {
@@ -62,8 +69,22 @@ export class AdminService {
     }));
   }
 
-  findRoutes(actor: AccessTokenPayload): Promise<RouteRecord[]> {
-    return this.routesService.findAll(actor);
+  async findRoutes(actor: AccessTokenPayload): Promise<AdminRouteRecord[]> {
+    const routes = await this.routesService.findAll(actor);
+    const authorIds = [...new Set(routes.map((route) => route.authorId))];
+    const authors = authorIds.length
+      ? await this.users.findBy({ id: In(authorIds) })
+      : [];
+    const authorsById = new Map(authors.map((user) => [user.id, user]));
+
+    return routes.map((route) => {
+      const author = authorsById.get(route.authorId);
+      return {
+        ...route,
+        authorUsername: author?.username ?? `user-${route.authorId}`,
+        authorDisplayName: author?.displayName ?? "Удалённый пользователь",
+      };
+    });
   }
 
   deleteRoute(routeId: number, actor: AccessTokenPayload): Promise<void> {
@@ -77,16 +98,102 @@ export class AdminService {
       take: 100,
     });
 
-    return actions.map((item) => ({
-      id: item.id,
-      actorId: item.actorId,
-      actorUsername: item.actor.username,
-      action: item.action,
-      targetType: item.targetType,
-      targetId: item.targetId,
-      details: item.details,
-      createdAt: item.createdAt.toISOString(),
-    }));
+    const routeIds = [
+      ...new Set([
+        ...actions
+          .filter((item) => item.targetType === "route")
+          .map((item) => item.targetId),
+        ...actions
+          .map((item) => item.details.routeId)
+          .filter((id): id is number => typeof id === "number"),
+      ]),
+    ];
+    const commentIds = actions
+      .filter((item) => item.targetType === "comment")
+      .map((item) => item.targetId);
+    const [routes, comments] = await Promise.all([
+      routeIds.length
+        ? this.dataSource.getRepository(RouteEntity).findBy({ id: In(routeIds) })
+        : Promise.resolve([]),
+      commentIds.length
+        ? this.comments.find({
+            where: { id: In(commentIds) },
+            relations: { author: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const userIds = [
+      ...new Set([
+        ...actions
+          .filter((item) => item.targetType === "user")
+          .map((item) => item.targetId),
+        ...routes.map((route) => route.authorId),
+        ...comments.map((comment) => comment.authorId),
+        ...actions
+          .map((item) => item.details.authorId)
+          .filter((id): id is number => typeof id === "number"),
+      ]),
+    ];
+    const users = userIds.length
+      ? await this.users.findBy({ id: In(userIds) })
+      : [];
+    const usersById = new Map(users.map((user) => [user.id, user]));
+    const routesById = new Map(routes.map((route) => [route.id, route]));
+    const commentsById = new Map(comments.map((comment) => [comment.id, comment]));
+
+    return actions.map((item) => {
+      const targetUser =
+        item.targetType === "user" ? usersById.get(item.targetId) : undefined;
+      const deletedUsername = item.details.username;
+      const targetRoute =
+        item.targetType === "route" ? routesById.get(item.targetId) : undefined;
+      const routeAuthor = targetRoute
+        ? usersById.get(targetRoute.authorId)
+        : undefined;
+      const deletedRouteTitle = item.details.title;
+      const targetComment =
+        item.targetType === "comment"
+          ? commentsById.get(item.targetId)
+          : undefined;
+      const commentAuthor = targetComment
+        ? usersById.get(targetComment.authorId)
+        : typeof item.details.authorId === "number"
+          ? usersById.get(item.details.authorId)
+          : undefined;
+      const routeId =
+        targetComment?.routeId ??
+        (typeof item.details.routeId === "number" ? item.details.routeId : null);
+      const targetLabel =
+        item.targetType === "user"
+          ? targetUser
+            ? `Пользователь: ${targetUser.displayName} (@${targetUser.username}), ID ${item.targetId}`
+            : typeof deletedUsername === "string"
+              ? `Удалённый пользователь @${deletedUsername}, ID ${item.targetId}`
+              : `Пользователь, ID ${item.targetId}`
+          : item.targetType === "route"
+            ? targetRoute
+              ? `Маршрут «${targetRoute.title}»${routeAuthor ? ` автора ${routeAuthor.displayName} (@${routeAuthor.username})` : ""}, ID ${item.targetId}`
+              : typeof deletedRouteTitle === "string"
+                ? `Удалённый маршрут «${deletedRouteTitle}», ID ${item.targetId}`
+                : `Маршрут, ID ${item.targetId}`
+            : item.targetType === "comment"
+              ? `Комментарий${commentAuthor ? ` пользователя ${commentAuthor.displayName} (@${commentAuthor.username})` : ""}${routeId ? ` к маршруту ID ${routeId}` : ""}, ID ${item.targetId}`
+              : `${item.targetType}, ID ${item.targetId}`;
+
+      return {
+        id: item.id,
+        actorId: item.actorId,
+        actorUsername: item.actor.username,
+        actorDisplayName: item.actor.displayName,
+        action: item.action,
+        targetType: item.targetType,
+        targetId: item.targetId,
+        targetLabel,
+        details: item.details,
+        createdAt: item.createdAt.toISOString(),
+      };
+    });
   }
 
   async setUserBlocked(

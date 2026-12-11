@@ -13,20 +13,27 @@ export interface AdminUser {
   createdAt: string;
 }
 
+export type AdminRoute = Route & {
+  authorUsername: string;
+  authorDisplayName: string;
+};
+
 export interface AdminAction {
   id: number;
   actorId: number;
   actorUsername: string;
+  actorDisplayName: string;
   action: string;
   targetType: string;
   targetId: number;
+  targetLabel: string;
   details: Record<string, unknown>;
   createdAt: string;
 }
 
 export interface AdminData {
   users: AdminUser[];
-  routes: Route[];
+  routes: AdminRoute[];
   actions: AdminAction[];
 }
 
@@ -65,9 +72,11 @@ function parseAdminAction(value: unknown): AdminAction {
     typeof value.id !== "number" ||
     typeof value.actorId !== "number" ||
     typeof value.actorUsername !== "string" ||
+    typeof value.actorDisplayName !== "string" ||
     typeof value.action !== "string" ||
     typeof value.targetType !== "string" ||
     typeof value.targetId !== "number" ||
+    typeof value.targetLabel !== "string" ||
     !isRecord(value.details) ||
     typeof value.createdAt !== "string"
   ) {
@@ -78,11 +87,30 @@ function parseAdminAction(value: unknown): AdminAction {
     id: value.id,
     actorId: value.actorId,
     actorUsername: value.actorUsername,
+    actorDisplayName: value.actorDisplayName,
     action: value.action,
     targetType: value.targetType,
     targetId: value.targetId,
+    targetLabel: value.targetLabel,
     details: value.details,
     createdAt: value.createdAt,
+  };
+}
+
+function parseAdminRoute(value: unknown): AdminRoute {
+  const route = parseRoute(value);
+  if (
+    !isRecord(value) ||
+    typeof value.authorUsername !== "string" ||
+    typeof value.authorDisplayName !== "string"
+  ) {
+    throw new Error("Сервер не вернул имя автора маршрута для панели администратора.");
+  }
+
+  return {
+    ...route,
+    authorUsername: value.authorUsername,
+    authorDisplayName: value.authorDisplayName,
   };
 }
 
@@ -112,7 +140,7 @@ async function getAdminCollection<T>(
 export async function fetchAdminData(): Promise<AdminData> {
   const [users, routes, actions] = await Promise.all([
     getAdminCollection("/admin/users", parseAdminUser),
-    getAdminCollection("/admin/routes", parseRoute),
+    getAdminCollection("/admin/routes", parseAdminRoute),
     getAdminCollection("/admin/actions", parseAdminAction),
   ]);
   return { users, routes, actions };

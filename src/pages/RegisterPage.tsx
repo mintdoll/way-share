@@ -69,7 +69,15 @@ export function RegisterPage() {
             title="Используй 3–30 латинских букв, цифр, точек, дефисов или подчёркиваний."
             autoComplete="username"
             value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            onInvalid={(event) =>
+              event.currentTarget.setCustomValidity(
+                "Имя пользователя: от 3 до 30 латинских букв, цифр, точек, дефисов или подчёркиваний.",
+              )
+            }
+            onChange={(event) => {
+              event.currentTarget.setCustomValidity("");
+              setUsername(event.target.value);
+            }}
           />
         </label>
 

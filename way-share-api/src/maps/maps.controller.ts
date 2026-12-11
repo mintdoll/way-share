@@ -1,5 +1,6 @@
-import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Post, Query } from "@nestjs/common";
 import { MapsService } from "./maps.service";
+import { RouteRequestDto } from "./dto/route-request.dto";
 
 @Controller("maps")
 export class MapsController {
@@ -12,5 +13,10 @@ export class MapsController {
     }
 
     return this.mapsService.searchAddresses(text.trim());
+  }
+
+  @Post("route")
+  buildWalkingRoute(@Body() dto: RouteRequestDto) {
+    return this.mapsService.buildWalkingRoute(dto.points);
   }
 }
