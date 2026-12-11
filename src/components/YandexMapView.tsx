@@ -49,6 +49,30 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => entities[character]);
 }
 
+function getRouteErrorMessage(reason: unknown): string {
+  let message: string | null = null;
+
+  if (reason instanceof Error) {
+    message = reason.message;
+  } else if (typeof reason === "string" && reason.trim()) {
+    message = reason;
+  } else if (typeof reason === "object" && reason !== null) {
+    for (const key of ["message", "description", "code", "type"]) {
+      const value = Reflect.get(reason, key);
+      if (typeof value === "string" && value.trim()) {
+        message = value;
+        break;
+      }
+    }
+  }
+
+  if (message && /scriptError|invalid.*key|403|forbidden/i.test(message)) {
+    return "Яндекс Карты не разрешили построить линию. Проверьте ключ и настройки доступа к сервису.";
+  }
+
+  return "Не удалось построить линию маршрута. Точки на карте остаются доступны.";
+}
+
 export function YandexMapView({
   routes,
   selectedRouteId = null,
@@ -112,47 +136,48 @@ function addPointsToMap(
   if (drawRouteLines && points.length >= 2) {
     const MultiRoute = multiRouteRef.current;
 
-    if (!MultiRoute) {
-      return;
-    }
+    if (MultiRoute) {
+      const referencePoints: [number, number][] = points.map((point) => [
+        point.coordinates.latitude,
+        point.coordinates.longitude,
+      ]);
 
-    const referencePoints: [number, number][] = points.map((point) => [
-      point.coordinates.latitude,
-      point.coordinates.longitude,
-    ]);
-
-    const multiRoute = new MultiRoute(
-      {
-        referencePoints,
-        params: {
-          routingMode: "pedestrian",
+      const multiRoute = new MultiRoute(
+        {
+          referencePoints,
+          params: {
+            routingMode: "pedestrian",
+          },
         },
-      },
-      {
-        boundsAutoApply,
-        routeActiveStrokeColor: color,
-        routeActiveStrokeWidth: 6,
-        routeStrokeColor: color,
-        routeStrokeWidth: 4,
-      },
-    );
-
-    multiRoute.model.events.add("requestsuccess", () => {
-      setRouteError(null);
-    });
-
-    multiRoute.model.events.add("requestfail", (event) => {
-      const reason = event.get("error");
-      console.error("Ошибка построения маршрута Yandex MultiRoute:", event, reason);
-      setRouteError(
-        reason instanceof Error
-          ? `Яндекс Карты: ${reason.message}`
-          : "Яндекс Карты не построили маршрут.",
+        {
+          boundsAutoApply,
+          routeActiveStrokeColor: color,
+          routeActiveStrokeWidth: 6,
+          routeStrokeColor: color,
+          routeStrokeWidth: 4,
+        },
       );
-    });
 
-    map.geoObjects.add(multiRoute);
-    return;
+      multiRoute.model.events.add("requestsuccess", () => {
+        setRouteError(null);
+      });
+
+      multiRoute.model.events.add("requestfail", (event) => {
+        const reason = event.get("error");
+        const message = getRouteErrorMessage(reason);
+        console.error(
+          "Ошибка построения маршрута Yandex MultiRoute:",
+          event,
+          reason,
+        );
+        setRouteError(message);
+        if (boundsAutoApply) {
+          centerMapOnPoints(points);
+        }
+      });
+
+      map.geoObjects.add(multiRoute);
+    }
   }
 
   points.forEach((point, index) => {
@@ -175,7 +200,7 @@ function addPointsToMap(
     map.geoObjects.add(placemark);
   });
 
-  if (boundsAutoApply) {
+  if (boundsAutoApply && !(drawRouteLines && points.length >= 2)) {
     centerMapOnPoints(points);
   }
 }
@@ -254,7 +279,8 @@ if (api) {
       try {
         const api = await loadYandexMapsApi();
         const MultiRoute = drawRouteLines
-        ? await loadMultiRouteConstructor(api) : null;
+          ? await loadMultiRouteConstructor(api)
+          : null;
 
         if (cancelled || !containerRef.current) {
           return;
@@ -294,17 +320,18 @@ if (api) {
         });
 
         updateMapObjects();
-        drawRouteLines;
         setReady(true);
       } catch (reason) {
         if (cancelled) {
           return;
         }
 
+        const message =
+          reason instanceof Error ? reason.message : String(reason);
         setError(
-          reason instanceof Error
-            ? reason.message
-            : "Не удалось инициализировать карту.",
+          /scriptError|invalid.*key|403/i.test(message)
+            ? "Не удалось загрузить Яндекс Карты. Проверьте настройки доступа к API."
+            : message || "Не удалось инициализировать карту.",
         );
       }
     }
@@ -342,12 +369,6 @@ if (api) {
           Загружаем карту...
         </p>
       )}
-      {!error && !ready && (
-  <p className="map-canvas-message" role="status">
-    Загружаем карту...
-  </p>
-)}
-
 {routeError && (
   <p className="map-canvas-message" role="alert">
     {routeError}

@@ -1,14 +1,16 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
   IsArray,
-  IsBoolean,
-  IsDateString,
   IsDefined,
   IsIn,
   IsInt,
   IsString,
+  ArrayMaxSize,
+  ArrayMinSize,
+  Max,
   MaxLength,
+  Matches,
   Min,
   MinLength,
   ValidateIf,
@@ -16,18 +18,15 @@ import {
 } from "class-validator";
 import { CoordinatesDto } from "./coordinates.dto";
 import { CreateRoutePointDto } from "./create-route-point.dto";
+import { ROUTE_VISIBILITIES, type RouteVisibility } from "../route-visibility";
 
 export class CreateRouteDto {
-  @ApiProperty({ example: 1, minimum: 1 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  authorId!: number;
-
   @ApiProperty({ example: "Прогулка по центру" })
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
-  @MinLength(2)
-  @MaxLength(120)
+  @Matches(/\S/)
+  @MinLength(5)
+  @MaxLength(80)
   title!: string;
 
   @ApiProperty({
@@ -38,25 +37,37 @@ export class CreateRouteDto {
   category!: "walk" | "food" | "culture" | "nature";
 
   @ApiProperty({ example: "Иркутск" })
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
+  @Matches(/\S/)
   @MinLength(2)
+  @MaxLength(255)
   location!: string;
 
-  @ApiProperty({ example: 500, minimum: 0 })
+  @ApiProperty({ example: 500, minimum: 0, maximum: 50000 })
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(50000)
   budget!: number;
 
-  @ApiProperty({ example: 2, minimum: 1 })
+  @ApiProperty({ example: 2, minimum: 1, maximum: 24 })
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(24)
   duration!: number;
 
-  @ApiProperty({ example: "Прогуляйтесь по центральным улицам города." })
+  @ApiProperty({
+    example: "Прогуляйтесь по центральным улицам города.",
+    minLength: 20,
+    maxLength: 500,
+  })
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
-  @MinLength(1)
+  @MinLength(20)
+  @MaxLength(500)
+  @Matches(/\S/)
   description!: string;
 
   @ApiProperty({
@@ -66,17 +77,13 @@ export class CreateRouteDto {
   @IsIn(["solo", "friends", "family"])
   format!: "solo" | "friends" | "family";
 
-  @ApiProperty({ example: true })
-  @IsBoolean()
-  isPublic!: boolean;
+  @ApiProperty({ enum: ROUTE_VISIBILITIES, example: "public" })
+  @IsIn(ROUTE_VISIBILITIES)
+  visibility!: RouteVisibility;
 
   @ApiProperty({ example: "/assets/images/center.jpg" })
   @IsString()
   photoUrl!: string;
-
-  @ApiProperty({ example: "2026-12-02T08:00:00.000Z" })
-  @IsDateString()
-  publishedAt!: string;
 
   @ApiProperty({ type: () => CoordinatesDto, nullable: true })
   @IsDefined()
@@ -87,6 +94,8 @@ export class CreateRouteDto {
 
   @ApiProperty({ type: () => CreateRoutePointDto, isArray: true })
   @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(20)
   @ValidateNested({ each: true })
   @Type(() => CreateRoutePointDto)
   routePoints!: CreateRoutePointDto[];

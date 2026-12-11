@@ -4,8 +4,10 @@ import { FeedState } from "../components/FeedState";
 import { useFeed } from "../hooks/useFeed";
 import { CATEGORY_LABELS } from "../types/route";
 import { YandexMapView } from "../components/YandexMapView";
+import { getCurrentUserId } from "../api/auth";
 export function MapPage() {
-  const { routes, loading, error, reload } = useFeed();
+  const { routes, follows, loading, error, reload } = useFeed();
+  const currentUserId = getCurrentUserId();
   const [searchText, setSearchText] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<
     "all" | "walk" | "food" | "culture" | "nature"
@@ -25,10 +27,21 @@ export function MapPage() {
     );
   }
 
-  const publicRoutes = routes.filter((route) => route.isPublic);
+  const accessibleRoutes = routes.filter(
+    (route) =>
+      !route.isHidden &&
+      (route.visibility === "public" ||
+        (route.visibility === "followers" &&
+          currentUserId !== null &&
+          follows.some(
+            (follow) =>
+              follow.followerId === currentUserId &&
+              follow.followedId === route.authorId,
+          ))),
+  );
   const normalizedSearch = searchText.trim().toLocaleLowerCase("ru-RU");
 
-  const visibleRoutes = publicRoutes.filter((route) => {
+  const visibleRoutes = accessibleRoutes.filter((route) => {
     const matchesCategory =
       selectedCategory === "all" || route.category === selectedCategory;
 
@@ -145,8 +158,8 @@ export function MapPage() {
 })
             ) : (
               <p>
-                {publicRoutes.length === 0
-                  ? "Публичных маршрутов пока нет."
+                {accessibleRoutes.length === 0
+                  ? "Доступных маршрутов пока нет."
                   : "По вашему запросу маршруты не найдены."}
               </p>
             )}
@@ -157,6 +170,7 @@ export function MapPage() {
             <YandexMapView
             routes={visibleRoutes}
             selectedRouteId={selectedRoute?.id ?? null}
+            drawRouteLines
             />
             {selectedRoute ? (
   selectedRoute.routePoints.length < 2 && (

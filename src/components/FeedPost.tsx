@@ -2,13 +2,20 @@ import { CATEGORY_LABELS } from "../types/route";
 import type { Route } from "../types/route";
 import type { User } from "../types/social";
 import { Link } from "react-router-dom";
+import { FeedPostActions } from "./FeedPostActions";
+import { RouteImage } from "./RouteImage";
 
 interface FeedPostProps {
   route: Route;
   author: User | undefined;
+  showSocialActions?: boolean;
 }
 
-export function FeedPost({ route, author }: FeedPostProps) {
+export function FeedPost({
+  route,
+  author,
+  showSocialActions = false,
+}: FeedPostProps) {
   const publishedDate = new Intl.DateTimeFormat("ru-RU", {
     dateStyle: "medium",
   }).format(new Date(route.publishedAt));
@@ -51,7 +58,7 @@ export function FeedPost({ route, author }: FeedPostProps) {
         </time>
       </header>
 
-      <img
+      <RouteImage
         className="feed-post-cover"
         src={route.photoUrl}
         alt={`Фото маршрута «${route.title}»`}
@@ -68,6 +75,7 @@ export function FeedPost({ route, author }: FeedPostProps) {
           {route.budget === 0 ? "Бесплатно" : `${route.budget} ₽`}
         </p>
       </div>
+      {showSocialActions && <FeedPostActions routeId={route.id} />}
     </article>
   );
 }

@@ -4,9 +4,11 @@ import { RouteForm } from "../components/RouteForm";
 import { FeedState } from "../components/FeedState";
 import { useRouteDetails } from "../hooks/useRouteDetails";
 import type { RouteInput } from "../types/route";
+import { getCurrentUserId } from "../api/auth";
 
 export function EditRoutePage() {
   const { routeId } = useParams<{ routeId: string }>();
+  const currentUserId = getCurrentUserId();
   const parsedId = Number(routeId);
   const id = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
   const { route, loading, error, reload } = useRouteDetails(id);
@@ -42,7 +44,7 @@ export function EditRoutePage() {
     );
   }
 
-  if (route.authorId !== 1) {
+  if (currentUserId === null || route.authorId !== currentUserId) {
     return (
       <section className="section">
         <h1>Редактирование недоступно</h1>

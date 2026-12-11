@@ -25,6 +25,20 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## WayShare database
+
+The API uses PostgreSQL with TypeORM schema synchronization disabled. Apply the
+SQL files in `sql/` in numerical order before starting the API. Migration
+`005_social_moderation_and_validation.sql` adds likes, comments, moderation
+state, audit logging, and route validation constraints. Migration
+`006_route_visibility.sql` adds public, followers-only, and owner-only route
+visibility while preserving existing routes' public/private settings.
+
+## Local API
+
+Run `npm run start:dev` from this directory. Swagger documentation is available
+at `http://127.0.0.1:3000/api/docs`.
+
 ## Project setup
 
 ```bash

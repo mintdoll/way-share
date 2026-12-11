@@ -1,4 +1,6 @@
 import type { RoutePoint } from "../types/route";
+import { publicApiFetch } from "./auth";
+import { getApiErrorMessage } from "./errors";
 
 let apiPromise: Promise<YandexMapsApi> | null = null;
 
@@ -125,22 +127,16 @@ export async function searchAddresses(
     return [];
   }
 
-  const url = new URL("http://127.0.0.1:3000/maps/search");
-  url.searchParams.set("text", normalizedQuery);
-
-  const response = await fetch(url);
+  const response = await publicApiFetch(
+    `/maps/search?text=${encodeURIComponent(normalizedQuery)}`,
+  );
 
   if (!response.ok) {
-    const errorData = (await response.json()) as {
-      message?: string | string[];
-    };
-
-    const message = Array.isArray(errorData.message)
-      ? errorData.message.join(", ")
-      : errorData.message;
-
     throw new Error(
-      message || `Сервер поиска вернул HTTP ${response.status}.`,
+      await getApiErrorMessage(
+        response,
+        "Не удалось выполнить поиск адреса.",
+      ),
     );
   }
 

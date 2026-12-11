@@ -2,9 +2,23 @@ import { FeedList } from "../components/FeedList";
 import { FeedState } from "../components/FeedState";
 import { useFeed } from "../hooks/useFeed";
 import { Link } from "react-router-dom";
+import { getCurrentUserId } from "../api/auth";
 
 export function FeedPage() {
-  const { routes, users, loading, error, reload } = useFeed();
+  const { routes, users, follows, loading, error, reload } = useFeed();
+  const currentUserId = getCurrentUserId();
+  const visibleRoutes = routes.filter(
+    (route) =>
+      !route.isHidden &&
+      (route.visibility === "public" ||
+        (route.visibility === "followers" &&
+          currentUserId !== null &&
+          follows.some(
+            (follow) =>
+              follow.followerId === currentUserId &&
+              follow.followedId === route.authorId,
+          ))),
+  );
 
   return (
     <>
@@ -36,12 +50,12 @@ export function FeedPage() {
         <FeedState
           loading={loading}
           error={error}
-          isEmpty={routes.length === 0}
+          isEmpty={visibleRoutes.length === 0}
           onRetry={reload}
         />
 
-        {!loading && !error && routes.length > 0 && (
-          <FeedList routes={routes} users={users} />
+        {!loading && !error && visibleRoutes.length > 0 && (
+          <FeedList routes={visibleRoutes} users={users} />
         )}
       </section>
     </>

@@ -1,23 +1,28 @@
 import {
-  Body,
   Controller,
   Get,
   Param,
   ParseIntPipe,
-  Post,
+  Body,
+  Patch,
+  Req,
+  StreamableFile,
+  UseGuards,
 } from "@nestjs/common";
 import {
-  ApiBadRequestResponse,
   ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
   ApiTags,
 } from "@nestjs/swagger";
-import { CreateUserDto } from "./dto/create-user.dto";
 import { UserResponseDto } from "./dto/user-response.dto";
 import type { UserRecord } from "./user.types";
 import { UsersService } from "./users.service";
+import { ApiBearerAuth } from "@nestjs/swagger";
+import type { AuthenticatedRequest } from "../auth/jwt-auth.guard";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { UpdateProfileDto } from "./dto/update-profile.dto";
 
 @ApiTags("Пользователи")
 @Controller("users")
@@ -30,8 +35,19 @@ export class UsersController {
     type: UserResponseDto,
     isArray: true,
   })
-  findAll(): UserRecord[] {
+  findAll(): Promise<UserRecord[]> {
     return this.usersService.findAll();
+  }
+
+  @Get(":id/avatar")
+  async getAvatar(
+    @Param("id", ParseIntPipe) id: number,
+  ): Promise<StreamableFile> {
+    const avatar = await this.usersService.getAvatar(id);
+
+    return new StreamableFile(avatar.data, {
+      type: avatar.mimeType,
+    });
   }
 
   @Get(":id")
@@ -41,17 +57,18 @@ export class UsersController {
     type: UserResponseDto,
   })
   @ApiNotFoundResponse({ description: "Пользователь не найден" })
-  findOne(@Param("id", ParseIntPipe) id: number): UserRecord {
+  findOne(@Param("id", ParseIntPipe) id: number): Promise<UserRecord> {
     return this.usersService.findOne(id);
   }
 
-  @Post()
-  @ApiCreatedResponse({
-    description: "Пользователь создан",
-    type: UserResponseDto,
-  })
-  @ApiBadRequestResponse({ description: "Данные не прошли проверку" })
-  create(@Body() dto: CreateUserDto): UserRecord {
-    return this.usersService.create(dto);
+    @Patch("me")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth("access-token")
+  updateMe(
+    @Body() dto: UpdateProfileDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<UserRecord> {
+    return this.usersService.updateProfile(request.user.sub, dto);
   }
+
 }

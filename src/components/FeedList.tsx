@@ -18,6 +18,7 @@ export function FeedList({ routes, users }: FeedListProps) {
             key={route.id}
             route={route}
             author={author}
+            showSocialActions
           />
         );
       })}

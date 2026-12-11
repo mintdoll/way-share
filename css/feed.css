@@ -141,3 +141,13 @@
 .feed-post-content p:last-child {
   margin-bottom: 0;
 }
+
+.feed-post-social {
+  padding: 0 24px 20px;
+}
+
+.feed-post-actions-status {
+  margin: 0;
+  padding: 0 24px 20px;
+  color: var(--muted);
+}
