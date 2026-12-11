@@ -1,5 +1,6 @@
 export type RouteCategory = "walk" | "food" | "culture" | "nature";
 export type RouteFormat = "solo" | "friends" | "family";
+export type RouteVisibility = "public" | "followers" | "private";
 
 export interface Coordinates {
   latitude: number;
@@ -21,7 +22,8 @@ export interface Route {
   duration: number;
   description: string;
   format: RouteFormat;
-  isPublic: boolean;
+  visibility: RouteVisibility;
+  isHidden: boolean;
   photoUrl: string;
   publishedAt: string;
 
@@ -32,7 +34,10 @@ export interface Route {
   routePoints: RoutePoint[];
 }
 
-export type RouteInput = Omit<Route, "id">;
+export type RouteInput = Omit<
+  Route,
+  "id" | "authorId" | "isHidden" | "publishedAt"
+>;
 
 export const CATEGORY_LABELS: Record<RouteCategory, string> = {
   walk: "Прогулка",

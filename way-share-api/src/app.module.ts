@@ -5,6 +5,9 @@ import { MapsModule } from "./maps/maps.module";
 import { RoutesModule } from "./routes/routes.module";
 import { UsersModule } from "./users/users.module";
 import { AuthModule } from "./auth/auth.module";
+import { FollowsModule } from "./follows/follows.module";
+import { SocialModule } from "./social/social.module";
+import { AdminModule } from "./admin/admin.module";
 
 @Module({
   imports: [
@@ -35,6 +38,9 @@ import { AuthModule } from "./auth/auth.module";
     RoutesModule,
     UsersModule,
     AuthModule,
+    FollowsModule,
+    SocialModule,
+    AdminModule,
   ],
 })
 export class AppModule {}

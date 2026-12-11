@@ -5,11 +5,14 @@ import { useRouteDetails } from "../hooks/useRouteDetails";
 import { useState } from "react";
 import { deleteRoute } from "../api/feed";
 import { YandexMapView } from "../components/YandexMapView";
+import { getCurrentUserId } from "../api/auth";
+import { RouteSocialPanel } from "../components/RouteSocialPanel";
 
 export function RouteDetailsPage() {
   const { routeId } = useParams<{ routeId: string }>();
   const location = useLocation();
   const fromMap = location.state?.fromMap === true;
+  const currentUserId = getCurrentUserId();
   const navigate = useNavigate();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -28,7 +31,7 @@ export function RouteDetailsPage() {
   async function handleDelete() {
   if (
     !route ||
-    route.authorId !== 1 ||
+    route.authorId !== currentUserId ||
     !window.confirm(`Удалить маршрут «${route.title}»?`)
   ) {
     return;
@@ -39,7 +42,11 @@ export function RouteDetailsPage() {
 
   try {
     await deleteRoute(route.id);
-    navigate("/profile/1", { replace: true });
+    navigate(
+      profileReturnTo ??
+      (currentUserId !== null ? `/profile/${currentUserId}` : "/"),
+      { replace: true },
+    );
   } catch (reason) {
     setDeleteError(
       reason instanceof Error
@@ -89,6 +96,7 @@ export function RouteDetailsPage() {
       : "← Все маршруты"}
 </Link>
       <FeedPost route={route} author={author} />
+      <RouteSocialPanel routeId={route.id} />
       {route.routePoints.length > 0 && (
   <section
     className="route-details-points"
@@ -119,7 +127,7 @@ export function RouteDetailsPage() {
       <YandexMapView
         routes={[route]}
         selectedRouteId={route.id}
-        drawRouteLines={false}
+        drawRouteLines
       />
     </div>
 
@@ -128,7 +136,7 @@ export function RouteDetailsPage() {
     </p>
   </section>
 )}
-      {route.authorId === 1 && (
+      {currentUserId !== null && route.authorId === currentUserId && (
         <div className="actions">
             <Link
               className="secondary-button"

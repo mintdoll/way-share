@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "concurrently -k \"npm:api\" \"npm:web\"",
     "web": "vite --host 127.0.0.1",
-    "api": "json-server --watch db.json --port 3001 --host 127.0.0.1",
+    "api": "npm --prefix way-share-api run start:dev",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {

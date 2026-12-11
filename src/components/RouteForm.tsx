@@ -7,9 +7,12 @@ import {
   type RouteFormat,
   type RouteInput,
   type RoutePoint,
+  type RouteVisibility,
 } from "../types/route";
 import { searchAddresses } from "../api/yandexMaps";
 import { YandexMapView } from "./YandexMapView";
+import { getCurrentUserId } from "../api/auth";
+import { RouteImage } from "./RouteImage";
 
 interface RouteFormProps {
   onSubmit: (input: RouteInput) => Promise<void>;
@@ -24,7 +27,7 @@ interface FormValues {
   duration: string;
   description: string;
   format: RouteFormat;
-  isPublic: boolean;
+  visibility: RouteVisibility;
 }
 
 const INITIAL_VALUES: FormValues = {
@@ -35,7 +38,7 @@ const INITIAL_VALUES: FormValues = {
   duration: "",
   description: "",
   format: "friends",
-  isPublic: true,
+  visibility: "public",
 };
 function getInitialValues(route?: Route): FormValues {
   if (!route) return INITIAL_VALUES;
@@ -48,10 +51,11 @@ function getInitialValues(route?: Route): FormValues {
     duration: String(route.duration),
     description: route.description,
     format: route.format,
-    isPublic: route.isPublic,
+    visibility: route.visibility,
   };
 }
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
+const MAX_ROUTE_POINTS = 20;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 function readImageAsDataUrl(file: File): Promise<string> {
@@ -160,6 +164,11 @@ export function RouteForm({ onSubmit, initialRoute }: RouteFormProps) {
   }
 
   function handleMapPointSelect(point: RoutePoint) {
+    if (routePoints.length >= MAX_ROUTE_POINTS) {
+      setError(`В маршруте не может быть больше ${MAX_ROUTE_POINTS} точек.`);
+      return;
+    }
+
   setRoutePoints((current) => [...current, point]);
   setError(null);
 }
@@ -167,6 +176,11 @@ export function RouteForm({ onSubmit, initialRoute }: RouteFormProps) {
 function handleAddSelectedAddress() {
   if (!selectedAddressPoint) {
     setError("Сначала выберите адрес из списка.");
+    return;
+  }
+
+  if (routePoints.length >= MAX_ROUTE_POINTS) {
+    setError(`В маршруте не может быть больше ${MAX_ROUTE_POINTS} точек.`);
     return;
   }
 
@@ -238,6 +252,11 @@ function removeRoutePoint(index: number) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const currentUserId = getCurrentUserId();
+    if (currentUserId === null) {
+      setError("Войдите в аккаунт, чтобы создать маршрут.");
+      return;
+    }
     setError(null);
 
     if (!values.category) {
@@ -257,7 +276,6 @@ function removeRoutePoint(index: number) {
 
     try {
       const input: RouteInput = {
-        authorId: initialRoute?.authorId ?? 1,
         title: values.title.trim(),
         category: values.category,
         location: values.location.trim(),
@@ -265,9 +283,8 @@ function removeRoutePoint(index: number) {
         duration: Number(values.duration),
         description: values.description.trim(),
         format: values.format,
-        isPublic: values.isPublic,
+        visibility: values.visibility,
         photoUrl,
-        publishedAt: initialRoute?.publishedAt ?? new Date().toISOString(),
         coordinates: initialRoute?.coordinates ?? null,
         routePoints,
       };
@@ -306,7 +323,8 @@ function removeRoutePoint(index: number) {
             type="text"
             value={values.location}
             onChange={(event) => update("location", event.currentTarget.value)}
-            minLength={3}
+            minLength={2}
+            maxLength={255}
             required
             placeholder="Например, Нижняя набережная"
           />
@@ -415,7 +433,7 @@ function removeRoutePoint(index: number) {
     className="secondary-button"
     type="button"
     onClick={handleAddSelectedAddress}
-    disabled={!selectedAddressPoint}
+    disabled={!selectedAddressPoint || routePoints.length >= MAX_ROUTE_POINTS}
   >
     Добавить выбранную точку
   </button>
@@ -431,6 +449,7 @@ function removeRoutePoint(index: number) {
     routePoints={routePoints}
     suggestionPoints={addressSuggestions}
     onMapPointSelect={handleMapPointSelect}
+    drawRouteLines
    />
   </div>
 
@@ -548,20 +567,32 @@ function removeRoutePoint(index: number) {
       </label>
 
       {photoUrl && (
-        <img
+        <RouteImage
           className="route-form-preview"
           src={photoUrl}
           alt="Предпросмотр фотографии маршрута"
         />
       )}
 
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={values.isPublic}
-          onChange={(event) => update("isPublic", event.currentTarget.checked)}
-        />
-        Опубликовать маршрут для сообщества
+      <label className="wide">
+        Видимость маршрута
+        <select
+          value={values.visibility}
+          onChange={(event) => {
+            const visibility = event.currentTarget.value;
+            if (
+              visibility === "public" ||
+              visibility === "followers" ||
+              visibility === "private"
+            ) {
+              update("visibility", visibility);
+            }
+          }}
+        >
+          <option value="public">Открытый — виден всем</option>
+          <option value="followers">Для подписчиков — виден подписчикам автора</option>
+          <option value="private">Личный — виден только мне</option>
+        </select>
       </label>
 
       {error && <p className="form-message" role="alert">{error}</p>}

@@ -6,6 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from "typeorm";
 import { RoutePointEntity } from "./route-point.entity";
+import type { RouteVisibility } from "./route-visibility";
 
 @Entity({ name: "routes" })
 @Index("routes_author_id_idx", ["authorId"])
@@ -41,8 +42,29 @@ export class RouteEntity {
   @Column({ name: "is_public", type: "boolean", default: true })
   isPublic!: boolean;
 
+  @Column({ type: "varchar", length: 20, default: "public" })
+  visibility!: RouteVisibility;
+
+  @Column({ name: "is_hidden", type: "boolean", default: false })
+  isHidden!: boolean;
+
   @Column({ name: "photo_url", type: "varchar", length: 500 })
   photoUrl!: string;
+    @Column({
+    name: "photo_data",
+    type: "bytea",
+    nullable: true,
+    select: false,
+  })
+  photoData!: Buffer | null;
+
+  @Column({
+    name: "photo_mime_type",
+    type: "varchar",
+    length: 30,
+    nullable: true,
+  })
+  photoMimeType!: string | null;
 
   @Column({ name: "published_at", type: "timestamptz" })
   publishedAt!: Date;

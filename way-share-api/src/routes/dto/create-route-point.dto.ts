@@ -1,7 +1,8 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
   IsDefined,
+  Matches,
   IsString,
   MinLength,
   ValidateNested,
@@ -10,7 +11,9 @@ import { CoordinatesDto } from "./coordinates.dto";
 
 export class CreateRoutePointDto {
   @ApiProperty({ example: "Площадь Ленина" })
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
+  @Matches(/\S/)
   @MinLength(2)
   address!: string;
 

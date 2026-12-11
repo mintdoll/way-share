@@ -9,6 +9,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
 app.use(express.json({ limit: "4mb" }));
 app.use(express.urlencoded({ extended: true, limit: "4mb" }));
+app.use(cookieParser());
 
   app.enableCors({
   origin: ["http://127.0.0.1:5173", "http://localhost:5173"],

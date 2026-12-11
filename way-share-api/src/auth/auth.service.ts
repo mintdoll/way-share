@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -90,6 +91,10 @@ export class AuthService {
       throw new UnauthorizedException("Неверный email или пароль.");
     }
 
+    if (user.isBlocked) {
+      throw new ForbiddenException("Доступ к аккаунту заблокирован.");
+    }
+
     return this.createTokens(user);
   }
 
@@ -124,6 +129,10 @@ export class AuthService {
     const user = await this.users.findOneBy({ id: payload.sub });
     if (!user) {
       throw new UnauthorizedException("Пользователь не найден.");
+    }
+
+    if (user.isBlocked) {
+      throw new ForbiddenException("Доступ к аккаунту заблокирован.");
     }
 
     const revokeResult = await this.sessions.update(

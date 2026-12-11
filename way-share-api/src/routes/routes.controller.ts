@@ -11,6 +11,7 @@ import {
   Post,
   Req,
   UseGuards,
+  StreamableFile
 } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
@@ -25,8 +26,14 @@ import { CreateRouteDto } from "./dto/create-route.dto";
 import { UpdateRouteDto } from "./dto/update-route.dto";
 import type { RouteRecord } from "./route.types";
 import { RoutesService } from "./routes.service";
-import type { AuthenticatedRequest } from "../auth/jwt-auth.guard";
-import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import type {
+  AuthenticatedRequest,
+  OptionalAuthenticatedRequest,
+} from "../auth/jwt-auth.guard";
+import {
+  JwtAuthGuard,
+  OptionalJwtAuthGuard,
+} from "../auth/jwt-auth.guard";
 
 
 @ApiTags("Маршруты")
@@ -35,16 +42,36 @@ export class RoutesController {
   constructor(private readonly routesService: RoutesService) {}
 
   @Get()
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOkResponse({ description: "Список маршрутов" })
-  findAll(): Promise<RouteRecord[]> {
-    return this.routesService.findAll();
+  findAll(
+    @Req() request: OptionalAuthenticatedRequest,
+  ): Promise<RouteRecord[]> {
+    return this.routesService.findAll(request.user);
+  }
+
+  @Get(":id/photo")
+  @UseGuards(OptionalJwtAuthGuard)
+  async getPhoto(
+    @Param("id", ParseIntPipe) id: number,
+    @Req() request: OptionalAuthenticatedRequest,
+  ): Promise<StreamableFile> {
+    const photo = await this.routesService.getPhoto(id, request.user);
+
+    return new StreamableFile(photo.data, {
+      type: photo.mimeType,
+    });
   }
 
   @Get(":id")
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOkResponse({ description: "Маршрут найден" })
   @ApiNotFoundResponse({ description: "Маршрут не найден" })
-  findOne(@Param("id", ParseIntPipe) id: number): Promise<RouteRecord> {
-    return this.routesService.findOne(id);
+  findOne(
+    @Param("id", ParseIntPipe) id: number,
+    @Req() request: OptionalAuthenticatedRequest,
+  ): Promise<RouteRecord> {
+    return this.routesService.findOne(id, request.user);
   }
 
     @Post()

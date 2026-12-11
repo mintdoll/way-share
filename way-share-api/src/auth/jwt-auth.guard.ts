@@ -6,7 +6,10 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
+import { InjectRepository } from "@nestjs/typeorm";
 import type { Request } from "express";
+import { Repository } from "typeorm";
+import { UserEntity } from "../users/user.entity";
 
 export type AccessTokenPayload = {
   sub: number;
@@ -16,6 +19,10 @@ export type AccessTokenPayload = {
 
 export type AuthenticatedRequest = Request & {
   user: AccessTokenPayload;
+};
+
+export type OptionalAuthenticatedRequest = Request & {
+  user?: AccessTokenPayload;
 };
 
 function isAccessTokenPayload(value: unknown): value is AccessTokenPayload {
@@ -38,6 +45,8 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    @InjectRepository(UserEntity)
+    private readonly users: Repository<UserEntity>,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -69,7 +78,40 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException("Некорректный access-токен.");
     }
 
-    request.user = payload;
+    const user = await this.users.findOneBy({ id: payload.sub });
+
+    if (!user) {
+      throw new UnauthorizedException("Пользователь не найден.");
+    }
+
+    if (user.isBlocked) {
+      throw new UnauthorizedException("Доступ к аккаунту заблокирован.");
+    }
+
+    request.user = { ...payload, role: user.role };
     return true;
+  }
+}
+
+@Injectable()
+export class OptionalJwtAuthGuard extends JwtAuthGuard {
+  constructor(
+    jwt: JwtService,
+    config: ConfigService,
+    @InjectRepository(UserEntity)
+    users: Repository<UserEntity>,
+  ) {
+    super(jwt, config, users);
+  }
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request =
+      context.switchToHttp().getRequest<OptionalAuthenticatedRequest>();
+
+    if (!request.get("authorization")) {
+      return true;
+    }
+
+    return super.canActivate(context);
   }
 }

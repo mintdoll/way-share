@@ -6,13 +6,24 @@ import { RouteEntity } from "./route.entity";
 import { RoutePointEntity } from "./route-point.entity";
 import { RoutesController } from "./routes.controller";
 import { RoutesService } from "./routes.service";
+import { UserEntity } from "../users/user.entity";
+import { OptionalJwtAuthGuard } from "../auth/jwt-auth.guard";
+import { AdminActionEntity } from "../admin/admin-action.entity";
+import { FollowEntity } from "../follows/follow.entity";
 
 @Module({
   imports: [
     JwtModule.register({}),
-    TypeOrmModule.forFeature([RouteEntity, RoutePointEntity]),
+    TypeOrmModule.forFeature([
+      RouteEntity,
+      RoutePointEntity,
+      UserEntity,
+      AdminActionEntity,
+      FollowEntity,
+    ]),
   ],
   controllers: [RoutesController],
-  providers: [RoutesService, JwtAuthGuard],
+  providers: [RoutesService, JwtAuthGuard, OptionalJwtAuthGuard],
+  exports: [RoutesService],
 })
 export class RoutesModule {}

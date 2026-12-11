@@ -11,6 +11,11 @@
     gap: 10px;
   }
 
+  .main-navigation a.header-auth-button,
+  .main-navigation a.account-profile-link {
+    margin-left: 0;
+  }
+
   main,
   .home-page-main {
     width: calc(100% - 32px);
