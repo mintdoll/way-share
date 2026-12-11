@@ -196,8 +196,8 @@ export function RouteSocialPanel({ routeId }: RouteSocialPanelProps) {
         <>
           {engagement && (
             <div className="route-social-actions">
-              {currentUserId !== null ? (
-                <>
+              <div className="social-primary-actions">
+                {currentUserId !== null ? (
                   <button
                     className={`social-icon-action${engagement.isLiked ? " is-active" : ""}`}
                     type="button"
@@ -213,34 +213,36 @@ export function RouteSocialPanel({ routeId }: RouteSocialPanelProps) {
                     <HeartIcon filled={engagement.isLiked} />
                     <span>{engagement.likesCount}</span>
                   </button>
-                  <button
-                    className={engagement.isSaved ? "primary-button" : "secondary-button"}
-                    type="button"
-                    onClick={handleToggleSaved}
-                    disabled={busy}
-                    aria-pressed={engagement.isSaved}
+                ) : (
+                  <Link
+                    className="social-icon-action"
+                    to="/login"
+                    aria-label={`Войдите, чтобы оценить маршрут. Оценок: ${engagement.likesCount}`}
                   >
-                    {engagement.isSaved ? "В избранном" : "В избранное"}
-                  </button>
-                </>
-              ) : (
-                <Link
+                    <HeartIcon />
+                    <span>{engagement.likesCount}</span>
+                  </Link>
+                )}
+                <a
                   className="social-icon-action"
-                  to="/login"
-                  aria-label={`Войдите, чтобы оценить маршрут. Оценок: ${engagement.likesCount}`}
+                  href="#route-comments"
+                  aria-label={`Перейти к комментариям. Комментариев: ${engagement.commentsCount}`}
                 >
-                  <HeartIcon />
-                  <span>{engagement.likesCount}</span>
-                </Link>
+                  <CommentIcon />
+                  <span>{engagement.commentsCount}</span>
+                </a>
+              </div>
+              {currentUserId !== null && (
+                <button
+                  className={`route-save-action ${engagement.isSaved ? "primary-button" : "secondary-button"}`}
+                  type="button"
+                  onClick={handleToggleSaved}
+                  disabled={busy}
+                  aria-pressed={engagement.isSaved}
+                >
+                  {engagement.isSaved ? "В избранном" : "В избранное"}
+                </button>
               )}
-              <a
-                className="social-icon-action"
-                href="#route-comments"
-                aria-label={`Перейти к комментариям. Комментариев: ${engagement.commentsCount}`}
-              >
-                <CommentIcon />
-                <span>{engagement.commentsCount}</span>
-              </a>
             </div>
           )}
 

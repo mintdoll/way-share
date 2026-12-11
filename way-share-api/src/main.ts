@@ -11,8 +11,16 @@ app.use(express.json({ limit: "4mb" }));
 app.use(express.urlencoded({ extended: true, limit: "4mb" }));
 app.use(cookieParser());
 
-  app.enableCors({
-  origin: ["http://127.0.0.1:5173", "http://localhost:5173"],
+  const allowedOrigins = (
+  process.env.CORS_ORIGINS ??
+  "http://127.0.0.1:5173,http://localhost:5173"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.enableCors({
+  origin: allowedOrigins,
   credentials: true,
 });
 
@@ -41,7 +49,7 @@ app.use(cookieParser());
   const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup("api/docs", app, swaggerDocument);
 
-  await app.listen(3000, "127.0.0.1");
+  await app.listen(3000, "0.0.0.0");
 }
 
 void bootstrap();

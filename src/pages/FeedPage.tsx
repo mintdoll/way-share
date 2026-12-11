@@ -3,6 +3,7 @@ import { FeedState } from "../components/FeedState";
 import { useFeed } from "../hooks/useFeed";
 import { Link } from "react-router-dom";
 import { getCurrentUserId } from "../api/auth";
+import heroImage from "../../assets/images/hero-city.jpg";
 
 export function FeedPage() {
   const { routes, users, follows, loading, error, reload } = useFeed();
@@ -25,7 +26,7 @@ export function FeedPage() {
       <section className="home-hero" aria-labelledby="hero-title">
         <img
           className="home-hero-image"
-          src="/assets/images/hero-city.jpg"
+          src={heroImage}
           alt="Вечерний городской пейзаж"
         />
 

@@ -22,6 +22,11 @@ import type { Request} from "express";
 import type { AuthenticatedRequest } from "./jwt-auth.guard";
 import { JwtAuthGuard } from "./jwt-auth.guard";
 
+const cookieSecure =
+  process.env.COOKIE_SECURE === "true" ||
+  (process.env.COOKIE_SECURE !== "false" &&
+    process.env.NODE_ENV === "production");
+
 const COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
 @ApiTags("Авторизация")
@@ -115,7 +120,7 @@ export class AuthController {
     const options = {
       path: "/auth",
       sameSite: "strict" as const,
-      secure: process.env.NODE_ENV === "production",
+      secure: cookieSecure,
     };
 
     response.clearCookie("refresh_token", {
@@ -124,6 +129,12 @@ export class AuthController {
     });
     response.clearCookie("csrf_token", {
       ...options,
+      path: "/auth",
+      httpOnly: false,
+    });
+    response.clearCookie("csrf_token", {
+      ...options,
+      path: "/",
       httpOnly: false,
     });
   }
@@ -133,7 +144,7 @@ export class AuthController {
     const options = {
       path: "/auth",
       sameSite: "strict" as const,
-      secure: process.env.NODE_ENV === "production",
+      secure: cookieSecure,
       maxAge: COOKIE_MAX_AGE,
     };
 
@@ -141,8 +152,13 @@ export class AuthController {
       ...options,
       httpOnly: true,
     });
+    response.clearCookie("csrf_token", {
+      ...options,
+      httpOnly: false,
+    });
     response.cookie("csrf_token", csrfToken, {
       ...options,
+      path: "/",
       httpOnly: false,
     });
 
