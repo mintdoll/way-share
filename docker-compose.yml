@@ -1,0 +1,92 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Заполни DB_NAME в корневом .env}
+      POSTGRES_USER: ${DB_USER:?Заполни DB_USER в корневом .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Заполни DB_PASSWORD в корневом .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./way-share-api/sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - wayshare
+
+  api:
+    build:
+      context: ./way-share-api
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:?Заполни DB_NAME в корневом .env}
+      DB_USER: ${DB_USER:?Заполни DB_USER в корневом .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Заполни DB_PASSWORD в корневом .env}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Заполни JWT_ACCESS_SECRET в корневом .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Заполни JWT_REFRESH_SECRET в корневом .env}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost:8443,https://127.0.0.1:8443}
+      YANDEX_GEOSUGGEST_API_KEY: ${YANDEX_GEOSUGGEST_API_KEY:-}
+      YANDEX_GEOCODER_API_KEY: ${YANDEX_GEOCODER_API_KEY:-}
+      HEIGIT_API_KEY: ${HEIGIT_API_KEY:-}
+    expose:
+      - "3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - wayshare
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_YANDEX_MAPS_API_KEY: ${VITE_YANDEX_MAPS_API_KEY:?Добавь ключ карт в корневой .env}
+    ports:
+      - "8080:80"
+      - "8443:443"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - wayshare
+
+  backup:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: db
+      PGUSER: ${DB_USER:?Заполни DB_USER в корневом .env}
+      PGPASSWORD: ${DB_PASSWORD:?Заполни DB_PASSWORD в корневом .env}
+      PGDATABASE: ${DB_NAME:?Заполни DB_NAME в корневом .env}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'set -eu; while true; do stamp=$$(date +%Y%m%d_%H%M%S); pg_dump -Fc -f "/backups/wayshare_$${stamp}.dump"; find /backups -type f -name "wayshare_*.dump" -mtime +14 -delete; sleep "$${BACKUP_INTERVAL_SECONDS}"; done'
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - wayshare
+
+volumes:
+  pgdata:
+
+networks:
+  wayshare:
+    driver: bridge

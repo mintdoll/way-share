@@ -1,0 +1,118 @@
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 40px;
+  border-bottom: 1px solid var(--line);
+}
+
+.logo {
+  color: var(--logo);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.main-navigation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.main-navigation a {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.main-navigation a:hover,
+.main-navigation a[aria-current="page"] {
+  color: var(--ink);
+}
+
+.main-navigation a.header-auth-button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border: 1px solid #a9275b;
+  border-radius: 9px;
+  background: #a9275b;
+  color: #fff;
+  font-weight: 700;
+}
+
+.main-navigation a.header-auth-button,
+.main-navigation a.account-profile-link {
+  margin-left: auto;
+}
+
+.main-navigation a.header-auth-button:hover {
+  background: #84234a;
+  color: #fff;
+}
+
+.main-navigation a.header-auth-button-secondary {
+  background: #fff;
+  color: #84234a;
+}
+
+.main-navigation a.header-auth-button-secondary:hover {
+  background: #fff1f6;
+  color: #84234a;
+}
+
+.header-logout-button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border: 1px solid #f0bfd0;
+  border-radius: 9px;
+  background: #fff1f6;
+  color: #84234a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.header-logout-button:hover:not(:disabled) {
+  border-color: #e89ab5;
+  background: #fce3ec;
+}
+
+.header-logout-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.logout-error {
+  color: #b42318;
+  font-size: 13px;
+}
+
+.menu-button {
+  display: none;
+}
+
+main {
+  width: min(1200px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.home-page-main {
+  width: min(1200px, calc(100% - 48px));
+  padding-top: 24px;
+}
+
+.site-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  width: min(1200px, calc(100% - 48px));
+  margin: 64px auto 0;
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
