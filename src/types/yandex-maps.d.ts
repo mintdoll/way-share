@@ -17,24 +17,6 @@ interface YandexGeocodeResult {
   geoObjects: YandexGeoObjectCollection;
 }
 
-interface YandexMultiRouteConstructor {
-  new (
-    model: {
-      referencePoints: [number, number][];
-      params: {
-        routingMode: "pedestrian";
-      };
-    },
-    options?: {
-      boundsAutoApply?: boolean;
-      routeActiveStrokeColor?: string;
-      routeActiveStrokeWidth?: number;
-      routeStrokeColor?: string;
-      routeStrokeWidth?: number;
-    },
-  ): YandexMultiRoute;
-}
-
 interface YandexMapInstance {
   geoObjects: {
     add(object: YandexMapObject): void;
@@ -49,13 +31,6 @@ interface YandexMapInstance {
 
 interface YandexMapsApi {
   ready(callback: () => void): void;
-
-  modules: {
-    require(
-      modules: string[],
-      callback: (MultiRoute: YandexMultiRouteConstructor) => void,
-    ): void;
-  };
 
   geocode(
     query: string,
@@ -82,6 +57,16 @@ interface YandexMapsApi {
       balloonContent: string;
     },
   ) => YandexPlacemark;
+
+  Polyline: new (
+    coordinates: [number, number][],
+    properties?: Record<string, unknown>,
+    options?: {
+      strokeColor?: string;
+      strokeWidth?: number;
+      strokeOpacity?: number;
+    },
+  ) => YandexMapObject;
 }
 
 interface Window {
@@ -93,13 +78,6 @@ interface YandexGeoObjectCollection {
   getLength(): number;
 }
 
-interface YandexMultiRoute extends YandexMapObject {
-  model: {
-    events: {
-      add(eventName: string, handler: (event: YandexMapEvent) => void): void;
-    };
-  };
-}
 interface YandexSuggestItem {
   value: string;
   displayName: string;

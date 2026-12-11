@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Route, RoutePoint } from "../types/route";
 import { loadYandexMapsApi } from "../api/yandexMaps";
+import { getWalkingRoute } from "../api/maps";
 
 interface YandexMapViewProps {
   routes: Route[];
@@ -9,32 +10,6 @@ interface YandexMapViewProps {
   onMapPointSelect?: (point: RoutePoint) => void;
   suggestionPoints?: RoutePoint[];
   drawRouteLines?: boolean;
-}
-
-let multiRoutePromise: Promise<YandexMultiRouteConstructor> | null = null;
-
-function loadMultiRouteConstructor(
-  api: YandexMapsApi,
-): Promise<YandexMultiRouteConstructor> {
-  if (!multiRoutePromise) {
-    multiRoutePromise = new Promise((resolve, reject) => {
-      try {
-        api.modules.require(
-          ["multiRouter.MultiRoute"],
-          (MultiRoute) => resolve(MultiRoute),
-        );
-      } catch (reason) {
-        multiRoutePromise = null;
-        reject(
-          reason instanceof Error
-            ? reason
-            : new Error("Не удалось загрузить модуль построения маршрутов."),
-        );
-      }
-    });
-  }
-
-  return multiRoutePromise;
 }
 
 function escapeHtml(value: string): string {
@@ -49,30 +24,6 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => entities[character]);
 }
 
-function getRouteErrorMessage(reason: unknown): string {
-  let message: string | null = null;
-
-  if (reason instanceof Error) {
-    message = reason.message;
-  } else if (typeof reason === "string" && reason.trim()) {
-    message = reason;
-  } else if (typeof reason === "object" && reason !== null) {
-    for (const key of ["message", "description", "code", "type"]) {
-      const value = Reflect.get(reason, key);
-      if (typeof value === "string" && value.trim()) {
-        message = value;
-        break;
-      }
-    }
-  }
-
-  if (message && /scriptError|invalid.*key|403|forbidden/i.test(message)) {
-    return "Яндекс Карты не разрешили построить линию. Проверьте ключ и настройки доступа к сервису.";
-  }
-
-  return "Не удалось построить линию маршрута. Точки на карте остаются доступны.";
-}
-
 export function YandexMapView({
   routes,
   selectedRouteId = null,
@@ -84,7 +35,7 @@ export function YandexMapView({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<YandexMapInstance | null>(null);
   const apiRef = useRef<YandexMapsApi | null>(null);
-  const multiRouteRef = useRef<YandexMultiRouteConstructor | null>(null);
+  const mapObjectsVersionRef = useRef(0);
   const suggestionPointsRef = useRef(suggestionPoints);
   const [routeError, setRouteError] = useState<string | null>(null);
 
@@ -125,6 +76,7 @@ function addPointsToMap(
   title: string,
   boundsAutoApply: boolean,
   color: string,
+  version: number,
 ) {
   const map = mapRef.current;
   const api = apiRef.current;
@@ -134,50 +86,23 @@ function addPointsToMap(
   }
 
   if (drawRouteLines && points.length >= 2) {
-    const MultiRoute = multiRouteRef.current;
-
-    if (MultiRoute) {
-      const referencePoints: [number, number][] = points.map((point) => [
-        point.coordinates.latitude,
-        point.coordinates.longitude,
-      ]);
-
-      const multiRoute = new MultiRoute(
-        {
-          referencePoints,
-          params: {
-            routingMode: "pedestrian",
-          },
-        },
-        {
-          boundsAutoApply,
-          routeActiveStrokeColor: color,
-          routeActiveStrokeWidth: 6,
-          routeStrokeColor: color,
-          routeStrokeWidth: 4,
-        },
-      );
-
-      multiRoute.model.events.add("requestsuccess", () => {
-        setRouteError(null);
-      });
-
-      multiRoute.model.events.add("requestfail", (event) => {
-        const reason = event.get("error");
-        const message = getRouteErrorMessage(reason);
-        console.error(
-          "Ошибка построения маршрута Yandex MultiRoute:",
-          event,
-          reason,
+    setRouteError(null);
+    void getWalkingRoute(points)
+      .then((coordinates) => {
+        if (version !== mapObjectsVersionRef.current || mapRef.current !== map) return;
+        map.geoObjects.add(
+          new api.Polyline(
+            coordinates,
+            {},
+            { strokeColor: color, strokeWidth: 5, strokeOpacity: 0.85 },
+          ),
         );
-        setRouteError(message);
-        if (boundsAutoApply) {
-          centerMapOnPoints(points);
-        }
+        if (boundsAutoApply) centerMapOnPoints(points);
+      })
+      .catch((reason: unknown) => {
+        if (version !== mapObjectsVersionRef.current) return;
+        setRouteError(reason instanceof Error ? reason.message : "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043f\u043e\u0441\u0442\u0440\u043e\u0438\u0442\u044c \u043f\u0435\u0448\u0435\u0445\u043e\u0434\u043d\u044b\u0439 \u043c\u0430\u0440\u0448\u0440\u0443\u0442.");
       });
-
-      map.geoObjects.add(multiRoute);
-    }
   }
 
   points.forEach((point, index) => {
@@ -212,10 +137,11 @@ function addPointsToMap(
       return;
     }
 
+    const version = ++mapObjectsVersionRef.current;
     map.geoObjects.removeAll();
 
     if (onMapPointSelectRef.current) {
-      addPointsToMap(routePointsRef.current, "Новый маршрут", true, "#4b64d8");
+      addPointsToMap(routePointsRef.current, "\u041d\u043e\u0432\u044b\u0439 \u043c\u0430\u0440\u0448\u0440\u0443\u0442", true, "#4b64d8", version);
       const api = apiRef.current;
 
 if (api) {
@@ -258,6 +184,7 @@ if (api) {
         route.title,
         Boolean(selectedRoute),
         selectedRoute ? "#4b64d8" : "#7f8ba3",
+        version,
       );
     });
   }
@@ -278,16 +205,11 @@ if (api) {
     async function initializeMap() {
       try {
         const api = await loadYandexMapsApi();
-        const MultiRoute = drawRouteLines
-          ? await loadMultiRouteConstructor(api)
-          : null;
-
         if (cancelled || !containerRef.current) {
           return;
         }
 
         apiRef.current = api;
-        multiRouteRef.current = MultiRoute;
 
         const map = new api.Map(containerRef.current, {
           center: [52.286974, 104.305018],
@@ -343,7 +265,7 @@ if (api) {
       mapRef.current?.destroy();
       mapRef.current = null;
       apiRef.current = null;
-      multiRouteRef.current = null;
+      mapObjectsVersionRef.current += 1;
     };
   }, []);
 

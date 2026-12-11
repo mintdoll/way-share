@@ -53,7 +53,7 @@ export class AuthService {
       .getOne();
 
     if (existing) {
-      throw new ConflictException("Email или имя пользователя уже заняты.");
+      throw new ConflictException("Эта почта или имя пользователя уже заняты.");
     }
 
     try {
@@ -72,7 +72,7 @@ export class AuthService {
       return this.createTokens(user);
     } catch (error) {
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException("Email или имя пользователя уже заняты.");
+        throw new ConflictException("Эта почта или имя пользователя уже заняты.");
       }
       throw error;
     }

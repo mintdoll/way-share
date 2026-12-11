@@ -36,7 +36,107 @@ interface GeocoderResponse {
 
 @Injectable()
 export class MapsService {
+  private readonly routeCache = new Map<
+    string,
+    { expiresAt: number; coordinates: [number, number][] }
+  >();
+
   constructor(private readonly config: ConfigService) {}
+
+  async buildWalkingRoute(
+    points: RoutePointResult["coordinates"][],
+  ): Promise<{ coordinates: [number, number][] }> {
+    const cacheKey = JSON.stringify(points.map(({ latitude, longitude }) => [
+      Number(latitude.toFixed(6)),
+      Number(longitude.toFixed(6)),
+    ]));
+    const cached = this.routeCache.get(cacheKey);
+
+    if (cached && cached.expiresAt > Date.now()) {
+      return { coordinates: cached.coordinates };
+    }
+
+    const apiKey = this.config.get<string>("HEIGIT_API_KEY");
+    if (!apiKey) {
+      throw new InternalServerErrorException(
+        "Добавьте HEIGIT_API_KEY в корневой .env и перезапустите API.",
+      );
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(
+        "https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson",
+        {
+          method: "POST",
+          headers: {
+            Authorization: apiKey,
+            "Content-Type": "application/json",
+            Accept: "application/geo+json, application/json",
+          },
+          body: JSON.stringify({
+            coordinates: points.map(({ latitude, longitude }) => [longitude, latitude]),
+            instructions: false,
+          }),
+        },
+      );
+    } catch {
+      throw new BadGatewayException("Не удалось связаться с HeiGIT Directions API.");
+    }
+
+    if (!response.ok) {
+      const details = (await response.text()).slice(0, 300);
+      throw new BadGatewayException(
+        `HeiGIT Directions API вернул HTTP ${response.status}${details ? `: ${details}` : "."}`,
+      );
+    }
+
+    const data: unknown = await response.json();
+    const geometry =
+      typeof data === "object" && data !== null && "features" in data &&
+      Array.isArray(data.features)
+        ? data.features[0]?.geometry
+        : null;
+    const rawCoordinates =
+      typeof geometry === "object" && geometry !== null &&
+      "coordinates" in geometry && Array.isArray(geometry.coordinates)
+        ? geometry.coordinates
+        : null;
+
+    if (!rawCoordinates || rawCoordinates.length < 2) {
+      throw new BadGatewayException("HeiGIT не вернул геометрию маршрута.");
+    }
+
+    // GeoJSON uses [longitude, latitude]; Yandex Maps expects [latitude, longitude].
+    const coordinates: [number, number][] = rawCoordinates
+      .filter(
+        (coordinate: unknown): coordinate is [number, number] =>
+          Array.isArray(coordinate) &&
+          typeof coordinate[0] === "number" &&
+          typeof coordinate[1] === "number" &&
+          Number.isFinite(coordinate[0]) &&
+          Number.isFinite(coordinate[1]),
+      )
+      .map(([longitude, latitude]: [number, number]): [number, number] => [
+        latitude,
+        longitude,
+      ]);
+
+    if (coordinates.length < 2) {
+      throw new BadGatewayException("HeiGIT вернул некорректную геометрию маршрута.");
+    }
+
+    if (this.routeCache.size >= 500) {
+      const firstKey = this.routeCache.keys().next().value;
+      if (firstKey) this.routeCache.delete(firstKey);
+    }
+    this.routeCache.set(cacheKey, {
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      coordinates,
+    });
+
+    return { coordinates };
+  }
 
   async searchAddresses(query: string): Promise<RoutePointResult[]> {
     const suggestKey = this.config.get<string>("YANDEX_GEOSUGGEST_API_KEY");

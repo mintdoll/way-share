@@ -238,7 +238,7 @@ export function AdminPage() {
               <div>
                 <strong>{route.title}</strong>
                 <span>
-                  Автор #{route.authorId} · {
+                  Автор: {route.authorDisplayName} (@{route.authorUsername}) · ID {route.authorId} · {
                     route.visibility === "public"
                       ? "Открытый"
                       : route.visibility === "followers"
@@ -281,7 +281,7 @@ export function AdminPage() {
               <li key={action.id}>
                 <span>{ACTION_LABELS[action.action] ?? action.action}</span>
                 <span>
-                  {action.actorUsername} · {action.targetType} #{action.targetId}
+                  {action.actorDisplayName} (@{action.actorUsername}) · {action.targetLabel}
                 </span>
                 <time dateTime={action.createdAt}>
                   {new Intl.DateTimeFormat("ru-RU", {

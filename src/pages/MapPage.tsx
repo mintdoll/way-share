@@ -170,7 +170,7 @@ export function MapPage() {
             <YandexMapView
             routes={visibleRoutes}
             selectedRouteId={selectedRoute?.id ?? null}
-            drawRouteLines
+            drawRouteLines={Boolean(selectedRoute)}
             />
             {selectedRoute ? (
   selectedRoute.routePoints.length < 2 && (
