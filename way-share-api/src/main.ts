@@ -36,6 +36,7 @@ app.enableCors({
     .setTitle("WayShare API")
     .setDescription("REST API приложения WayShare")
     .setVersion("1.0")
+    .addServer("/api")
     .addBearerAuth(
   {
     type: "http",
