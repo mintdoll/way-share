@@ -72,6 +72,20 @@ form label {
   font-weight: 600;
 }
 
+.map-search-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+  margin: 24px 0;
+}
+
+.map-search-filters label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}
+
 .password-input-wrap {
   position: relative;
   display: block;
@@ -616,6 +630,24 @@ fieldset input,
 .map-canvas-message {
   padding: 24px;
   color: var(--muted);
+}
+
+.map-point-status {
+  position: absolute;
+  z-index: 1000;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #e8eaf0;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 96%);
+  box-shadow: 0 4px 16px rgb(35 42 60 / 12%);
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .map-page .map-canvas-message[role="alert"] {

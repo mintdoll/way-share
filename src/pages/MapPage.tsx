@@ -2,7 +2,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FeedState } from "../components/FeedState";
 import { useFeed } from "../hooks/useFeed";
-import { CATEGORY_LABELS } from "../types/route";
+import {
+  CATEGORY_LABELS,
+  FORMAT_LABELS,
+  type RouteFormat,
+} from "../types/route";
 import { YandexMapView } from "../components/YandexMapView";
 import { getCurrentUserId } from "../api/auth";
 export function MapPage() {
@@ -12,6 +16,13 @@ export function MapPage() {
   const [selectedCategory, setSelectedCategory] = useState<
     "all" | "walk" | "food" | "culture" | "nature"
   >("all");
+  const [minDuration, setMinDuration] = useState("");
+  const [maxDuration, setMaxDuration] = useState("");
+  const [minBudget, setMinBudget] = useState("");
+  const [maxBudget, setMaxBudget] = useState("");
+  const [selectedFormat, setSelectedFormat] = useState<RouteFormat | "all">(
+    "all",
+  );
   const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null);
 
   if (loading || error) {
@@ -29,21 +40,30 @@ export function MapPage() {
 
   const accessibleRoutes = routes.filter(
     (route) =>
-      !route.isHidden &&
-      (route.visibility === "public" ||
-        (route.visibility === "followers" &&
-          currentUserId !== null &&
-          follows.some(
-            (follow) =>
-              follow.followerId === currentUserId &&
-              follow.followedId === route.authorId,
-          ))),
+      route.authorId === currentUserId ||
+      (!route.isHidden &&
+        (route.visibility === "public" ||
+          (route.visibility === "followers" &&
+            currentUserId !== null &&
+            follows.some(
+              (follow) =>
+                follow.followerId === currentUserId &&
+                follow.followedId === route.authorId,
+            )))),
   );
   const normalizedSearch = searchText.trim().toLocaleLowerCase("ru-RU");
 
   const visibleRoutes = accessibleRoutes.filter((route) => {
     const matchesCategory =
       selectedCategory === "all" || route.category === selectedCategory;
+    const matchesDuration =
+      (minDuration === "" || route.duration >= Number(minDuration)) &&
+      (maxDuration === "" || route.duration <= Number(maxDuration));
+    const matchesBudget =
+      (minBudget === "" || route.budget >= Number(minBudget)) &&
+      (maxBudget === "" || route.budget <= Number(maxBudget));
+    const matchesFormat =
+      selectedFormat === "all" || route.format === selectedFormat;
 
     const searchableText =
       `${route.title} ${route.location} ${route.description}`.toLocaleLowerCase(
@@ -51,11 +71,17 @@ export function MapPage() {
       );
     const matchesSearch = searchableText.includes(normalizedSearch);
 
-    return matchesCategory && matchesSearch;
+    return (
+      matchesCategory &&
+      matchesDuration &&
+      matchesBudget &&
+      matchesFormat &&
+      matchesSearch
+    );
   });
 
   const selectedRoute =
-  visibleRoutes.find((route) => route.id === selectedRouteId) ?? null;
+    visibleRoutes.find((route) => route.id === selectedRouteId) ?? null;
 
   const routesWithPath = visibleRoutes.filter(
     (route) => route.routePoints.length >= 2,
@@ -66,9 +92,7 @@ export function MapPage() {
       <h1>Карта маршрутов</h1>
       <p>Ищите маршруты сообщества и выбирайте, куда отправиться.</p>
 
-      <div className="map-layout">
-        <aside aria-label="Поиск и список маршрутов">
-          <div className="filters">
+      <div className="map-search-filters">
             <label>
               Поиск
               <input
@@ -110,8 +134,115 @@ export function MapPage() {
                 <option value="nature">{CATEGORY_LABELS.nature}</option>
               </select>
             </label>
-          </div>
 
+            <label>
+              Длительность от, ч
+              <input
+                type="number"
+                min="1"
+                max="24"
+                step="1"
+                value={minDuration}
+                onChange={(event) => {
+                  setMinDuration(event.currentTarget.value);
+                  setSelectedRouteId(null);
+                }}
+                placeholder="Любая"
+              />
+            </label>
+
+            <label>
+              Длительность до, ч
+              <input
+                type="number"
+                min="1"
+                max="24"
+                step="1"
+                value={maxDuration}
+                onChange={(event) => {
+                  setMaxDuration(event.currentTarget.value);
+                  setSelectedRouteId(null);
+                }}
+                placeholder="Любая"
+              />
+            </label>
+
+            <label>
+              Бюджет от, ₽
+              <input
+                type="number"
+                min="0"
+                max="50000"
+                step="1"
+                value={minBudget}
+                onChange={(event) => {
+                  setMinBudget(event.currentTarget.value);
+                  setSelectedRouteId(null);
+                }}
+                placeholder="Любой"
+              />
+            </label>
+
+            <label>
+              Бюджет до, ₽
+              <input
+                type="number"
+                min="0"
+                max="50000"
+                step="1"
+                value={maxBudget}
+                onChange={(event) => {
+                  setMaxBudget(event.currentTarget.value);
+                  setSelectedRouteId(null);
+                }}
+                placeholder="Любой"
+              />
+            </label>
+
+            <label>
+              Формат прохождения
+              <select
+                value={selectedFormat}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (
+                    value === "all" ||
+                    value === "solo" ||
+                    value === "friends" ||
+                    value === "family"
+                  ) {
+                    setSelectedFormat(value);
+                  }
+                  setSelectedRouteId(null);
+                }}
+              >
+                <option value="all">Любой формат</option>
+                <option value="solo">{FORMAT_LABELS.solo}</option>
+                <option value="friends">{FORMAT_LABELS.friends}</option>
+                <option value="family">{FORMAT_LABELS.family}</option>
+              </select>
+            </label>
+
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                setSearchText("");
+                setSelectedCategory("all");
+                setMinDuration("");
+                setMaxDuration("");
+                setMinBudget("");
+                setMaxBudget("");
+                setSelectedFormat("all");
+                setSelectedRouteId(null);
+              }}
+            >
+              Сбросить фильтры
+            </button>
+      </div>
+
+      <div className="map-layout">
+        <aside aria-label="Список маршрутов">
           <p role="status">Найдено маршрутов: {visibleRoutes.length}</p>
 
           <div className="route-list">
@@ -133,6 +264,11 @@ export function MapPage() {
         <h3>{route.title}</h3>
         <p>{route.location}</p>
         <p>Категория: {CATEGORY_LABELS[route.category]}</p>
+        <p>
+          {route.duration} ч · Бюджет:{" "}
+          {route.budget === 0 ? "Бесплатно" : `${route.budget} ₽`} · Формат:{" "}
+          {FORMAT_LABELS[route.format]}
+        </p>
         <p>
           {route.routePoints.length >= 2
             ? `Точек в маршруте: ${route.routePoints.length}`

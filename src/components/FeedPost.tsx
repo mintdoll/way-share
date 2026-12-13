@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS } from "../types/route";
+import { CATEGORY_LABELS, FORMAT_LABELS } from "../types/route";
 import type { Route } from "../types/route";
 import type { User } from "../types/social";
 import { Link } from "react-router-dom";
@@ -72,7 +72,8 @@ export function FeedPost({
         <p>{route.description}</p>
         <p className="route-meta">
           {route.location} · {route.duration} ч ·{" "}
-          {route.budget === 0 ? "Бесплатно" : `${route.budget} ₽`}
+          {route.budget === 0 ? "Бесплатно" : `${route.budget} ₽`} ·{" "}
+          {FORMAT_LABELS[route.format]}
         </p>
       </div>
       {showSocialActions && <FeedPostActions routeId={route.id} />}
