@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Route, RoutePoint } from "../types/route";
 import { loadYandexMapsApi } from "../api/yandexMaps";
-import { getWalkingRoute } from "../api/maps";
+import { getWalkingRoute, reverseGeocodeCoordinates } from "../api/maps";
 
 interface YandexMapViewProps {
   routes: Route[];
@@ -43,9 +43,11 @@ export function YandexMapView({
   const selectedRouteIdRef = useRef(selectedRouteId);
   const routePointsRef = useRef(routePoints);
   const onMapPointSelectRef = useRef(onMapPointSelect);
+  const mapClickQueueRef = useRef(Promise.resolve());
 
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mapClickStatus, setMapClickStatus] = useState<string | null>(null);
 
   function centerMapOnPoints(points: RoutePoint[]) {
   const map = mapRef.current;
@@ -232,12 +234,47 @@ if (api) {
             return;
           }
 
-          callback({
-            address: `Точка с карты ${routePointsRef.current.length + 1}`,
-            coordinates: {
-              latitude: coordinates[0],
-              longitude: coordinates[1],
-            },
+          const pointCoordinates: [number, number] = [
+            coordinates[0],
+            coordinates[1],
+          ];
+          setMapClickStatus("Определяем адрес выбранной точки…");
+
+          mapClickQueueRef.current = mapClickQueueRef.current.then(async () => {
+            if (cancelled) {
+              return;
+            }
+
+            try {
+              const address = await reverseGeocodeCoordinates({
+                latitude: pointCoordinates[0],
+                longitude: pointCoordinates[1],
+              });
+
+              onMapPointSelectRef.current?.({
+                address,
+                coordinates: {
+                  latitude: pointCoordinates[0],
+                  longitude: pointCoordinates[1],
+                },
+              });
+              setMapClickStatus(`Адрес точки: ${address}`);
+            } catch {
+              if (cancelled) {
+                return;
+              }
+
+              onMapPointSelectRef.current?.({
+                address: `Координаты ${pointCoordinates[0].toFixed(5)}, ${pointCoordinates[1].toFixed(5)}`,
+                coordinates: {
+                  latitude: pointCoordinates[0],
+                  longitude: pointCoordinates[1],
+                },
+              });
+              setMapClickStatus(
+                "Не удалось определить адрес. Точка добавлена по координатам.",
+              );
+            }
           });
         });
 
@@ -296,6 +333,11 @@ if (api) {
     {routeError}
   </p>
 )}
+      {mapClickStatus && onMapPointSelect && (
+        <p className="map-point-status" role="status">
+          {mapClickStatus}
+        </p>
+      )}
     </div>
   );
 }

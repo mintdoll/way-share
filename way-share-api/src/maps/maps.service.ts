@@ -28,6 +28,9 @@ interface GeocoderResponse {
       featureMember?: Array<{
         GeoObject?: {
           Point?: { pos?: string };
+          metaDataProperty?: {
+            GeocoderMetaData?: { text?: string };
+          };
         };
       }>;
     };
@@ -39,6 +42,10 @@ export class MapsService {
   private readonly routeCache = new Map<
     string,
     { expiresAt: number; coordinates: [number, number][] }
+  >();
+  private readonly addressCache = new Map<
+    string,
+    { expiresAt: number; address: string }
   >();
 
   constructor(private readonly config: ConfigService) {}
@@ -201,6 +208,56 @@ export class MapsService {
     return points.filter(
       (point): point is RoutePointResult => point !== null,
     );
+  }
+
+  async reverseGeocodeCoordinates(coordinates: {
+    latitude: number;
+    longitude: number;
+  }): Promise<{ address: string }> {
+    const cacheKey = `${coordinates.latitude.toFixed(5)},${coordinates.longitude.toFixed(5)}`;
+    const cached = this.addressCache.get(cacheKey);
+
+    if (cached && cached.expiresAt > Date.now()) {
+      return { address: cached.address };
+    }
+
+    const apiKey = this.config.get<string>("YANDEX_GEOCODER_API_KEY");
+    if (!apiKey) {
+      throw new InternalServerErrorException(
+        "Добавьте YANDEX_GEOCODER_API_KEY в корневой .env.",
+      );
+    }
+
+    const url = new URL("https://geocode-maps.yandex.ru/v1/");
+    url.searchParams.set("apikey", apiKey);
+    url.searchParams.set(
+      "geocode",
+      `${coordinates.longitude},${coordinates.latitude}`,
+    );
+    url.searchParams.set("format", "json");
+    url.searchParams.set("results", "1");
+    url.searchParams.set("lang", "ru_RU");
+
+    const data = await this.fetchYandex<GeocoderResponse>(url, "Геокодер");
+    const address = data.response?.GeoObjectCollection?.featureMember?.[0]
+      ?.GeoObject?.metaDataProperty?.GeocoderMetaData?.text?.trim();
+
+    if (!address) {
+      throw new BadGatewayException(
+        "Геокодер не вернул адрес для выбранных координат.",
+      );
+    }
+
+    if (this.addressCache.size >= 500) {
+      const firstKey = this.addressCache.keys().next().value;
+      if (firstKey) this.addressCache.delete(firstKey);
+    }
+    this.addressCache.set(cacheKey, {
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      address,
+    });
+
+    return { address };
   }
 
   private async geocodeAddress(

@@ -43,6 +43,10 @@
     grid-template-columns: 1fr;
   }
 
+  .map-search-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .form-grid .wide {
     grid-column: auto;
   }
@@ -92,6 +96,12 @@
 
   .profile-stats {
     gap: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .map-search-filters {
+    grid-template-columns: 1fr;
   }
 }
 

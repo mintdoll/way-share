@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { publicApiFetch } from "../api/auth";
+import { API_URL, publicApiFetch } from "../api/auth";
 import { getApiErrorMessage, getUserErrorMessage } from "../api/errors";
 
 interface RouteImageProps {
@@ -9,10 +9,23 @@ interface RouteImageProps {
 }
 
 function getProtectedPhotoPath(src: string): string | null {
-  const match = /^https?:\/\/127\.0\.0\.1:3000(\/routes\/\d+\/photo)$/.exec(
-    src,
-  );
-  return match?.[1] ?? null;
+  try {
+    const apiBase = new URL(API_URL, window.location.origin);
+    const imageUrl = new URL(src, window.location.origin);
+
+    if (imageUrl.origin !== apiBase.origin) {
+      return null;
+    }
+
+    const apiBasePath = apiBase.pathname.replace(/\/$/, "");
+    const endpointPath = apiBasePath && imageUrl.pathname.startsWith(`${apiBasePath}/`)
+      ? imageUrl.pathname.slice(apiBasePath.length)
+      : imageUrl.pathname;
+
+    return /^\/routes\/\d+\/photo$/.test(endpointPath) ? endpointPath : null;
+  } catch {
+    return null;
+  }
 }
 
 export function RouteImage({ src, alt, className }: RouteImageProps) {

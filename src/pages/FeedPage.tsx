@@ -10,15 +10,16 @@ export function FeedPage() {
   const currentUserId = getCurrentUserId();
   const visibleRoutes = routes.filter(
     (route) =>
-      !route.isHidden &&
-      (route.visibility === "public" ||
-        (route.visibility === "followers" &&
-          currentUserId !== null &&
-          follows.some(
-            (follow) =>
-              follow.followerId === currentUserId &&
-              follow.followedId === route.authorId,
-          ))),
+      route.authorId === currentUserId ||
+      (!route.isHidden &&
+        (route.visibility === "public" ||
+          (route.visibility === "followers" &&
+            currentUserId !== null &&
+            follows.some(
+              (follow) =>
+                follow.followerId === currentUserId &&
+                follow.followedId === route.authorId,
+            )))),
   );
 
   return (
